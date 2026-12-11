@@ -5,8 +5,9 @@ direction, and the stack's look-around (one fast full turn before the grab, see
 elephant_grasp_cv.AutonomousStack._lookaround) so the robot knows roughly which way B is. Saved at
 the moment the wrap enters REACH, with the pad positions and what the robot learned:
     prior_phi     direction of B minus direction of the box, seen from the park spot (rad, + = left)
-    prior_bearing where that puts B relative to the robot's nose at REACH (prior_phi + camera bearing
-                  of the box at REACH); this is what the carry uses to pick the short way round
+    prior_bearing where that puts B relative to the robot's nose at REACH: the look-around's fix,
+                  carried forward by dead-reckoning the robot's own turn commands and the camera
+                  fix of the box (AutonomousStack.pad_bearing_now); the carry uses it
     prior_range   distance to B (m)
 and, for scoring only, the true bearing of B from the nose at REACH (true_bearing_deg).
 
@@ -97,12 +98,16 @@ def make_one(job):
             true_bear = _wrap(_angle(b - p_r) - yaw_r)
             true_phi = _wrap(_angle(b - p_r) - _angle(q - p_r))
             prior = st.pad_prior or {}
-            box_bear = st.est.bearing if st.est is not None else math.atan2(tr[1], tr[0])
-            prior_bear = _wrap(prior["phi_box"] + box_bear) if prior else np.nan
+            ref = st.est if st.est is not None else st.ref_est           # camera fix of the box (no ground truth)
+            now = st.pad_bearing_now((ref.x, ref.y)) if ref is not None else None
+            prior_bear = now[0] if now else np.nan
+            if now:
+                prior["range"] = now[1]
             np.savez_compressed(os.path.join(OUT, name + ".npz"), qpos=d.qpos, qvel=d.qvel, ctrl=d.ctrl,
                                 act=d.act, time=d.time, warm=d.qacc_warmstart, cur=np.array(core.current),
                                 mocap=d.mocap_pos.copy(), box=tr[:2], psi=st.psi,
                                 prior_phi=prior.get("phi_box", np.nan), prior_bearing=prior_bear, prior_range=prior.get("range", np.nan))
+            rec.update(odo_yaw_deg=round(math.degrees(st._odo_yaw), 1))
             rec.update(ok=True, box_x=float(tr[0]), box_y=float(tr[1]), psi=float(st.psi),
                        prior_phi_deg=None if not prior else round(math.degrees(prior["phi_box"]), 1),
                        prior_range=None if not prior else round(prior["range"], 2),
