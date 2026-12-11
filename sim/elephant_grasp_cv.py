@@ -230,6 +230,13 @@ class AutonomousStack:
             self.spin = SEARCH_RATE
             if e is not None:
                 self.spin = 0.0
+                if self.look_for and not self._looked:
+                    # look around HERE, ~1 m from the box: the spin drifts the robot ~10 cm, which the
+                    # approach then absorbs. (Spinning at the park spot instead moved the robot round
+                    # the box, so it met the box at a different face angle and toppled it.)
+                    self._look_box0 = e.bearing
+                    self._look_hits = []
+                    return self._go("lookaround", f"box seen; one full turn to locate the {self.look_for} zone first")
                 self._go("approach", f"box seen: x={e.x:.2f} y={e.y:+.2f} via {e.cam}")
             elif self.state_t > SEARCH_TIMEOUT:
                 self.fail("box not found after a full turn")
@@ -313,10 +320,6 @@ class AutonomousStack:
                     if self._retries > MAX_SETTLE_RETRIES:
                         return self.fail("could not hold the park position")
                     return self._go("align", f"drifted off the spot (x={fx:.2f}, y={fy:+.2f})")
-                if self.look_for and not self._looked:
-                    self._look_box0 = math.atan2(fy, fx)
-                    self._look_hits = []
-                    return self._go("lookaround", f"parked; one full turn to locate the {self.look_for} zone first")
                 self.ref_est = vision.BoxEstimate(fx, fy, self.est.cam if self.est else "?", "settled", 0.0)
                 self.psi = gs.PSI_FALLBACK * (1.0 if PARK_Y >= 0 else -1.0)   # curl TOWARD the box (mirrored if it is on the right)
                 tv = vision.tip_view()
@@ -339,7 +342,7 @@ class AutonomousStack:
 
     # ---- look-around (pick-and-place) -------------------------------------------------------
     def _lookaround(self, e):
-        """Before grabbing, with the trunk empty (fast turning is safe), spin one full turn and note
+        """When the box is first seen (trunk empty, so fast turning is safe), spin one full turn and note
         where the drop zone is RELATIVE TO THE BOX. Turning while carrying must be slow (it shakes the
         box loose), so knowing the short way round matters. The turn is self-calibrating: it ends when
         the box is back at the bearing it started from, so the angle turned at any moment is
@@ -363,10 +366,10 @@ class AutonomousStack:
             phi = math.atan2(vec[1], vec[0])
             rng = float(np.mean([r for _, _, r in self._look_hits]))
             self.pad_prior = dict(phi_box=phi, range=rng, sightings=len(self._look_hits), turn_s=round(self.state_t, 1))
-            self._go("align", f"{self.look_for} zone is {math.degrees(phi):+.0f} deg from the box, ~{rng:.1f} m "
-                              f"({len(self._look_hits)} sightings, full turn {self.state_t:.1f} s); re-parking")
+            self._go("search", f"{self.look_for} zone is {math.degrees(phi):+.0f} deg from the box, ~{rng:.1f} m "
+                              f"({len(self._look_hits)} sightings, full turn {self.state_t:.1f} s)")
         else:
-            self._go("align", f"{self.look_for} zone not located during the look-around; re-parking")
+            self._go("search", f"{self.look_for} zone not located during the look-around")
 
     # ---- wrap + watch ---------------------------------------------------------------------
     def _advance_command(self, dt):
