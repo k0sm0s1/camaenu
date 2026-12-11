@@ -72,7 +72,7 @@ def action_to_override(action, phase, base=None):
               cr=max(0.0, base["cr"] + off["cr"]), psi=base["psi"] + off["psi"])
     mode = rollout.MODE_OF.get(phase)
     if mode:                                       # REACH has no cable pull: m is ignored there
-        ov["m"] = base[rollout.M_KEY[mode]] + off["m"]
+        ov["m"] = float(np.clip(base[rollout.M_KEY[mode]] + off["m"], 0.0, rollout.core.CABLE_MAX_N))
     return ov
 
 

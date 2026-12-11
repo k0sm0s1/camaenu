@@ -153,7 +153,7 @@ LABELS = ("lifted", "lifted_tilted", "dropped", "toppled", "pushed", "missed")
 
 
 # ---------------------------------------------------------------- rollout
-def episode(start_path, params=None, camera_verify=True, early_stop=True, want_priv=False):
+def episode(start_path, params=None, camera_verify=True, early_stop=True, want_priv=False, tick=None):
     """One grab as a generator, one step per decision phase.
 
     Yields (phase, camera_obs, priv_obs_or_None) when a phase in DECISION_PHASES begins and
@@ -161,6 +161,7 @@ def episode(start_path, params=None, camera_verify=True, early_stop=True, want_p
     The final log dict is the generator's return value (StopIteration.value). The episode can end
     before all five decisions if early_stop fires (box flat on the floor during the lift).
 
+    tick, if given, is called after every physics step (used by watch.py to drive the viewer).
     Uses the module-global MuJoCo model/data and grasp_sequence state: one live episode per process.
     """
     restore(start_path)
@@ -192,6 +193,8 @@ def episode(start_path, params=None, camera_verify=True, early_stop=True, want_p
                     _apply(wrap, ph, p, ov)
         core.apply_wheels(wheel_drive.wheel_targets(0.0, 0.0))      # as the stack does during the wrap
         wrap.step(DT); mujoco.mj_step(model, data); n += 1
+        if tick:
+            tick()
         if n % LOG_EVERY == 0:
             z, up, _ = _box_truth()
             min_up = min(min_up, up)
@@ -211,14 +214,15 @@ def episode(start_path, params=None, camera_verify=True, early_stop=True, want_p
     log["label"] = classify(log)
     log["success"] = log["label"] == "lifted"
     if camera_verify:
-        log["camera_says_lifted"] = _camera_verify(wrap, ref_est)
+        log["camera_says_lifted"] = _camera_verify(wrap, ref_est, tick=tick)
     return log
 
 
-def run(start_path, controller, start_info=None, camera_verify=True, early_stop=True, want_priv=False):
+def run(start_path, controller, start_info=None, camera_verify=True, early_stop=True, want_priv=False, tick=None):
     """Drives episode() with a controller. Returns (log dict, list of (obs, priv) at each decision)."""
     params = controller.reset(start_info or {}) or {}
-    gen = episode(start_path, params, camera_verify=camera_verify, early_stop=early_stop, want_priv=want_priv)
+    gen = episode(start_path, params, camera_verify=camera_verify, early_stop=early_stop, want_priv=want_priv,
+                  tick=tick)
     decisions = []
     try:
         ph, obs, priv = next(gen)
@@ -250,7 +254,7 @@ def _apply(wrap, ph, p, ov):
     wrap.phase_t = 0.0
 
 
-def _camera_verify(wrap, ref_est, ticks=800, every=100):
+def _camera_verify(wrap, ref_est, ticks=800, every=100, tick=None):
     """The stack's own VERIFY: median of chest_cam visual-lift looks while holding."""
     if ref_est is None:
         return None
@@ -258,6 +262,8 @@ def _camera_verify(wrap, ref_est, ticks=800, every=100):
     for n in range(ticks):
         core.apply_wheels(wheel_drive.wheel_targets(0.0, 0.0))
         wrap.step(DT); mujoco.mj_step(model, data)
+        if tick:
+            tick()
         if n >= 250 and n % every == 0:
             l = vision.visual_lift(ref_est)
             if l is not None:
