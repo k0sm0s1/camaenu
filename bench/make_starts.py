@@ -13,7 +13,9 @@ Two tiers:
 Each tier is split into a train set (RL may see it) and a held-out test set (only scoring).
 
 A single extra "reference" start (dx = dy = yaw = 0, no park error) is always made too:
-bench/starts/reference_test_000.npz. It is the regression start (CMA-tuned settings lift ~9.4 cm).
+bench/starts/reference_test_000.npz, for regression checks. Where the stack parks depends a little on
+the renderer: made in the cloud (Linux, EGL) CMA-tuned lifts 9.36 cm from it; made on macOS (CGL) the
+robot parks 1.9 cm further from the box and CMA-tuned topples it.
 
 Usage:  MUJOCO_GL=egl python3 bench/make_starts.py [n_train_per_tier] [n_test_per_tier] [workers]
 Start states are physics snapshots: replay them with the MuJoCo version recorded in manifest.json.

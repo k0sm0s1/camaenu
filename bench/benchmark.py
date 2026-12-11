@@ -275,7 +275,9 @@ def main():
     import mujoco
     n_tried = sum(r["split"] == args.split and r["tier"] in tiers for r in man["starts"])
     n_ok = sum(r["split"] == args.split and r["tier"] in tiers and r.get("ok") for r in man["starts"])
-    result = dict(created=time.strftime("%Y-%m-%d %H:%M"), git_commit=_git_commit(), mujoco=mujoco.__version__,
+    import platform
+    result = dict(created=time.strftime("%Y-%m-%d %H:%M"), git_commit=_git_commit(),
+                  platform=f"{platform.system()}-{platform.machine()}", mujoco=mujoco.__version__,
                   starts_mujoco=man.get("mujoco"), vision_frame=os.environ["VISION_FRAME"], split=args.split,
                   tiers=tiers, controllers=specs, limit=args.limit or None,
                   start_set=dict(attempted=n_tried, reached_reach=n_ok,

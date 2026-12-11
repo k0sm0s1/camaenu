@@ -1,6 +1,7 @@
 {
  "created": "2026-12-11 14:07",
  "git_commit": "162e07a",
+ "platform": "Darwin-arm64",
  "mujoco": "4.1.0",
  "starts_mujoco": "4.1.0",
  "vision_frame": "160x120",
