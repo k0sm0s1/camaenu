@@ -340,6 +340,10 @@ The policy does not replace the CMA settings; it corrects them. At the start of 
 | Reward | At the end of each grab: lift in cm ÷ 10 (capped at 1.2) if the box ends upright, +0.5 for success, −0.5 for a topple. It rewards height while upright, not contact (see the reward-hacking note in [Tuning the grab with a search](#tuning-the-grab-with-a-search)) |
 | Training | 50,000 decisions, about 10,000 grabs, about 3 hours on a MacBook Pro CPU. A checkpoint every 2,000 decisions |
 
+![Six training environments grabbing at once](bench/results/figures/training_envs.gif)
+
+*Training runs six simulators in parallel, each grabbing from its own train start. Training itself draws nothing, so these six episodes were replayed afterwards with the policy from 26,000 decisions and its exploration noise switched on, and rendered side by side (2x speed). A still with the outcome of each is in [training_envs.png](bench/results/figures/training_envs.png); `bench/make_grid.py` makes both.*
+
 **Why decide only five times per grab.** The robot's eyes are rendered images. Rendering is the slow part of the simulation, especially without a GPU, so a policy that looked and acted every 0.1 s would take far longer to train. Phase-level decisions keep a grab at a few seconds of compute and still let the policy react to what it sees.
 
 ### What the benchmark found
@@ -483,6 +487,7 @@ bench/                       v2 benchmark and RL. Reads ground truth to score an
   benchmark.py                   Any controllers on the same starts: intervals, labels, McNemar
   select_ckpt.py                 Choose a checkpoint on validation, then score it on test
   report.py, watch.py            Charts and REPORT.md; replay any start in the viewer
+  make_grid.py                   Render six training episodes side by side (image and GIF)
   starts/, results/, checkpoints/  The start set, the results reported above, the chosen policy
   tests/                         Unit and simulation tests
 
