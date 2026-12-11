@@ -65,6 +65,9 @@ def restore(path):
     if model.na:
         data.act[:] = S["act"]
     data.qacc_warmstart[:] = S["warm"]; data.time = float(S["time"])
+    if model.nmocap:
+        # pick-and-place pads: where the start put them; older (v2) starts have none -> hidden below the floor
+        data.mocap_pos[:] = S["mocap"] if "mocap" in S else np.array([0.0, 0.0, -1.0])
     mujoco.mj_forward(model, data)
     core.current[:] = list(S["cur"])
     return S

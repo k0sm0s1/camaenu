@@ -105,6 +105,27 @@ def red_mask(img):
     return (R > 70) & (R > 2.8 * G) & (R > 2.8 * B) & (np.abs(G - B) < 25)
 
 
+def yellow_mask(img):
+    """Pad A (pad_a_mat 0.95/0.80/0.10) renders ~ (245,244,38) lit, ~ (229,228,43) at a grazing
+    angle. The orange trunk (G ~ 0.45 R) and the red box are rejected by G > 0.8 R."""
+    R = img[..., 0].astype(np.int16)
+    G = img[..., 1].astype(np.int16)
+    B = img[..., 2].astype(np.int16)
+    return (R > 120) & (G > 0.8 * R) & (B < 0.35 * G)
+
+
+def blue_mask(img):
+    """Pad B (pad_b_mat 0.15/0.35/0.90) renders ~ (56,119,229); the grey-blue floor
+    (~ (70,75,80)) is rejected by B > 2.2 R."""
+    R = img[..., 0].astype(np.int16)
+    G = img[..., 1].astype(np.int16)
+    B = img[..., 2].astype(np.int16)
+    return (B > 100) & (B > 2.2 * R) & (B > 1.3 * G)
+
+
+COLOR_MASKS = {"red": red_mask, "yellow": yellow_mask, "blue": blue_mask}
+
+
 @dataclass
 class Blob:
     cam: str
@@ -135,12 +156,12 @@ class Blob:
 MIN_PIXELS = 12
 
 
-def detect(cam_name, img=None):
+def detect(cam_name, img=None, color="red"):
     if img is None:
         img = render(cam_name)
     if img is None:
         return None
-    mask = red_mask(img)
+    mask = COLOR_MASKS[color](img)
     ys, xs = np.nonzero(mask)
     if len(xs) < MIN_PIXELS:
         return None
@@ -401,3 +422,65 @@ def visual_lift(ref_est, blobs=None):
     tan_depr = -d[2] / dh
     z_bottom = p[2] - r * tan_depr
     return float(z_bottom - zg)
+
+
+# ---- floor pads (pick-and-place zones) -------------------------------------------
+PAD_HALF = 0.125   # pads are 25 x 25 cm squares painted on the floor
+
+
+@dataclass
+class PadEstimate:
+    x: float               # pad centre, torso frame (forward)
+    y: float               # (left)
+    cam: str
+    pixels: int            # pad pixels used
+    clipped: bool          # the pad touches the image border (centre biased toward the visible part)
+
+    @property
+    def range(self):
+        return math.hypot(self.x, self.y)
+
+    @property
+    def bearing(self):
+        return math.atan2(self.y, self.x)
+
+
+def pad_estimate(cam_name, color, img=None, stride=1):
+    """Where a flat floor pad of this colour is, from one camera: every pad pixel's ray is
+    intersected with the floor plane (known from the robot's own leg geometry) and the hits
+    are averaged. Exact for a flat, fully visible pad; biased toward the visible part when
+    the pad is clipped by the image border or hidden behind the robot's own body."""
+    if img is None:
+        img = render(cam_name)
+    if img is None:
+        return None
+    mask = COLOR_MASKS[color](img)
+    ys, xs = np.nonzero(mask[::stride, ::stride])
+    if len(xs) < MIN_PIXELS // stride ** 2 + 1:
+        return None
+    u = xs * stride + 0.5
+    v = ys * stride + 0.5
+    p, R = camera_pose(cam_name)
+    f = _focal_px(cam_name)
+    d_cam = np.stack([(u - FRAME_W / 2.0) / f, -(v - FRAME_H / 2.0) / f, -np.ones_like(u)], axis=1)
+    dirs = d_cam @ R.T
+    down = dirs[:, 2] < -0.02
+    if down.sum() < 3:
+        return None
+    zg = -base_height()
+    t = (zg - p[2]) / dirs[down, 2]
+    hits = p[None, :2] + t[:, None] * dirs[down, :2]
+    clipped = bool(ys.min() == 0 or xs.min() == 0 or ys.max() * stride >= FRAME_H - stride
+                   or xs.max() * stride >= FRAME_W - stride)
+    return PadEstimate(float(hits[:, 0].mean()), float(hits[:, 1].mean()), cam_name, int(down.sum()), clipped)
+
+
+def see_pad(color, cams=FAR_CAMS):
+    """Best pad estimate over several cameras: the unclipped view with the most pad pixels
+    (more pixels = closer and less occluded), else the largest clipped one."""
+    ests = [e for e in (pad_estimate(c, color) for c in cams) if e is not None]
+    if not ests:
+        return None
+    clean = [e for e in ests if not e.clipped]
+    return max(clean or ests, key=lambda e: e.pixels)
+
