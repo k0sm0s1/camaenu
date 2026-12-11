@@ -17,6 +17,10 @@ bench/starts/reference_test_000.npz, for regression checks. Where the stack park
 the renderer: made in the cloud (Linux, EGL) CMA-tuned lifts 9.36 cm from it; made on macOS (CGL) the
 robot parks 1.9 cm further from the box and CMA-tuned topples it.
 
+A third, "val" split (validation) can be added afterwards without touching the others. It is used
+only to CHOOSE among training checkpoints (bench/select_ckpt.py), so that the test split stays an
+untouched final exam:  python bench/make_starts.py --only val --n-val 30 --workers 6
+
 Usage:  MUJOCO_GL=egl python3 bench/make_starts.py [n_train_per_tier] [n_test_per_tier] [workers]
 Start states are physics snapshots: replay them with the MuJoCo version recorded in manifest.json.
 """
@@ -34,7 +38,8 @@ OUT = os.path.join(HERE, "starts")
 TIERS = ("nominal", "perturbed")
 # fixed seed bases so the set is reproducible; test seeds never overlap train seeds
 SEED_BASE = {("nominal", "train"): 10_000, ("nominal", "test"): 20_000,
-             ("perturbed", "train"): 30_000, ("perturbed", "test"): 40_000}
+             ("perturbed", "train"): 30_000, ("perturbed", "test"): 40_000,
+             ("nominal", "val"): 50_000, ("perturbed", "val"): 60_000}
 
 
 def sample(tier, seed):
@@ -94,15 +99,28 @@ def make_one(job):
 
 
 if __name__ == "__main__":
-    n_train = int(sys.argv[1]) if len(sys.argv) > 1 else 60
-    n_test = int(sys.argv[2]) if len(sys.argv) > 2 else 60
-    workers = int(sys.argv[3]) if len(sys.argv) > 3 else 2
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("n_train", nargs="?", type=int, default=60, help="train starts per tier")
+    ap.add_argument("n_test", nargs="?", type=int, default=60, help="test starts per tier")
+    ap.add_argument("workers_pos", nargs="?", type=int, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--n-val", type=int, default=0, help="validation starts per tier")
+    ap.add_argument("--only", default=None, help="comma list of splits to (re)make, e.g. 'val'; "
+                                                 "the other splits' manifest entries are kept")
+    a = ap.parse_args()
+    workers = a.workers_pos or a.workers
+    splits = set(a.only.split(",")) if a.only else {"train", "test", "reference"} | ({"val"} if a.n_val else set())
+    if "val" in splits and not a.n_val:
+        a.n_val = 30
     os.makedirs(OUT, exist_ok=True)
     jobs = []
     for tier in TIERS:
-        for split, n in (("train", n_train), ("test", n_test)):
-            jobs += [(tier, split, i, SEED_BASE[(tier, split)] + i) for i in range(n)]
-    jobs.append(("reference", "test", 0, 0))
+        for split, n in (("train", a.n_train), ("test", a.n_test), ("val", a.n_val)):
+            if split in splits:
+                jobs += [(tier, split, i, SEED_BASE[(tier, split)] + i) for i in range(n)]
+    if "reference" in splits:
+        jobs.append(("reference", "test", 0, 0))
     os.environ.setdefault("STACK_RENDER_EVERY", "25")
     os.environ.setdefault("VISION_FRAME", "160x120")
     t0 = time.time(); recs = []
@@ -110,9 +128,17 @@ if __name__ == "__main__":
         for k, r in enumerate(pool.imap_unordered(make_one, jobs)):
             recs.append(r)
             print(f"[{k + 1}/{len(jobs)}] {r['name']} ok={r['ok']} t={time.time() - t0:.0f}s", flush=True)
+    man_path = os.path.join(OUT, "manifest.json")
+    made = {r["name"] for r in recs}
+    if a.only and os.path.exists(man_path):        # keep every entry of the splits not remade
+        with open(man_path) as f:
+            old = json.load(f)
+        recs += [r for r in old["starts"] if r["name"] not in made
+                 and (r["split"] if r["tier"] != "reference" else "reference") not in splits]
     recs.sort(key=lambda r: r["name"])
     import mujoco
     json.dump(dict(created=time.strftime("%Y-%m-%d"), mujoco=mujoco.__version__, stack_render_every=os.environ["STACK_RENDER_EVERY"],
                    vision_frame=os.environ["VISION_FRAME"], starts=recs),
-              open(os.path.join(OUT, "manifest.json"), "w"), indent=1)
-    print("done", sum(r["ok"] for r in recs), "of", len(recs), "saved")
+              open(man_path, "w"), indent=1)
+    print("done", sum(r["ok"] for r in recs if r["name"] in made), "of", len(made), "made;",
+          len(recs), "starts in the manifest")

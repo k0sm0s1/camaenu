@@ -33,3 +33,11 @@ def test_summary_and_pairs():
     assert s["b"]["all"]["camera_check"]["FP"] == 1
     p = [x for x in bm.paired(rows, ["a", "b"], ["nominal"]) if x["tier"] == "all"][0]
     assert (p["n"], p["a_only_success"], p["b_only_success"]) == (4, 1, 0)
+
+
+def test_select_rule():
+    import select_ckpt
+    s = lambda k, lift: {"all": {"successes": k, "mean_lift_cm": lift}}
+    summ = {"cma": s(119, 9.9), "ppo:r/ppo_0": s(100, 7.0), "ppo:r/ppo_2000": s(105, 7.1),
+            "ppo:r/ppo_4000": s(105, 7.5), "ppo:r/ppo_6000": s(105, 7.5)}
+    assert select_ckpt.choose(summ) == "ppo:r/ppo_4000"      # cma never chosen; ties -> lift -> earlier

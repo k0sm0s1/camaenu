@@ -14,6 +14,8 @@ Controllers:  cma     CMA-tuned settings (the repo's defaults)
               pre     pre-search hand-tuned settings
               zero    GrabEnv with all-zero residuals (should look identical to cma)
               random  GrabEnv with random residuals at each decision phase
+              ppo:<checkpoint.zip>  a trained policy, e.g. ppo:bench/runs/first/checkpoints/ppo_20000.zip
+                      (camera features only, deterministic; prints its nudges)
 """
 import argparse
 import os
@@ -51,7 +53,7 @@ class Residual:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("start", nargs="?", default="reference_test_000", help="start name in bench/starts")
-    ap.add_argument("controller", nargs="?", default="cma", choices=("cma", "pre", "zero", "random"))
+    ap.add_argument("controller", nargs="?", default="cma", help="cma | pre | zero | random | ppo:<checkpoint.zip>")
     ap.add_argument("--seed", type=int, default=0, help="seed for the random controller")
     ap.add_argument("--speed", type=float, default=1.0, help="1 = real time, 0.5 = half speed, 0 = as fast as possible")
     ap.add_argument("--no-verify", action="store_true", help="skip the robot's camera lift check at the end")
@@ -61,7 +63,23 @@ def main():
     if not os.path.exists(path):
         names = sorted(f[:-4] for f in os.listdir(grab_env.STARTS_DIR) if f.endswith(".npz"))
         sys.exit(f"no start '{args.start}'. Available: {', '.join(names)}")
-    ctrl = {"cma": lambda: rollout.Scripted(rollout.CMA_TUNED, "cma"),
+    if args.controller.startswith("ppo:"):
+        import benchmark
+        ppo = benchmark.PPOController(args.controller[4:])
+
+        class _Show:
+            reset = ppo.reset
+
+            def decide(self, phase, obs):
+                ov = ppo.decide(phase, obs)
+                print(f"  {phase:8s} -> " + ", ".join(f"{k}={v:.3g}" for k, v in ov.items()), flush=True)
+                return ov
+        ctrl = _Show()
+    elif args.controller not in ("cma", "pre", "zero", "random"):
+        sys.exit(f"unknown controller '{args.controller}'")
+    else:
+        ctrl = None
+    ctrl = ctrl or {"cma": lambda: rollout.Scripted(rollout.CMA_TUNED, "cma"),
             "pre": lambda: rollout.Scripted(rollout.PRE_SEARCH, "pre"),
             "zero": lambda: Residual("zero", args.seed),
             "random": lambda: Residual("random", args.seed)}[args.controller]()
