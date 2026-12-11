@@ -18,12 +18,13 @@ This repository is the camera-only version of an earlier robot that had 45 senso
 6. [The grab, and how it got here](#the-grab-and-how-it-got-here)
 7. [Tuning the grab with a search](#tuning-the-grab-with-a-search)
 8. [Results and honest status](#results-and-honest-status)
-9. [Running it](#running-it)
-10. [Settings you can change without editing code](#settings-you-can-change-without-editing-code)
-11. [Motor sizing](#motor-sizing)
-12. [Repository layout](#repository-layout)
-13. [Things that went wrong on the way](#things-that-went-wrong-on-the-way)
-14. [Future work](#future-work)
+9. [v2: A benchmark, and a learned grab measured on it](#v2-a-benchmark-and-a-learned-grab-measured-on-it)
+10. [Running it](#running-it)
+11. [Settings you can change without editing code](#settings-you-can-change-without-editing-code)
+12. [Motor sizing](#motor-sizing)
+13. [Repository layout](#repository-layout)
+14. [Things that went wrong on the way](#things-that-went-wrong-on-the-way)
+15. [Future work](#future-work)
 
 ---
 
@@ -288,10 +289,80 @@ A first version of the score rewarded contact, and the search happily found sett
 What is not solved, plainly:
 
 - **It lifts about 9 cm, and the box ends tilted.** The box finishes at roughly 30 degrees from upright, held in the coil, not carried cleanly.
+- **v2 measures this properly.** On 120 held-out starts the CMA-tuned grab lifts 87% (79–92%), and a camera-only RL correction on top of it lifts 96% (91–98%). See [v2](#v2-a-benchmark-and-a-learned-grab-measured-on-it).
 - **It is fragile.** The grab is open loop. Rounding a setting from 24.2116 to 24.21 changed which of the six saved starts lifted. A park distance 1 cm off could topple the box in earlier versions. The searched settings are far more forgiving than the hand-tuned ones, but this is a narrow window, not a solved problem.
 - **The search is not finished.** It stopped improving after four generations and was ended after seven of ten planned ones.
 - **Mac results differ a little from the simulator on a cloud machine.** Treat the numbers above as simulation results.
 - **One kind of box, one kind of floor.** Red box, flat floor, one starting direction family.
+
+## v2: A benchmark, and a learned grab measured on it
+
+The results above come from six runs. Six runs cannot say how often the grab works, whether one set of settings is really better than another, or why it fails. Version 2 adds a benchmark that answers those questions with error bars, and then uses it to train and judge a reinforcement-learning (RL) policy against the scripted grab.
+
+### Headline
+
+| Controller | Boxes lifted (120 held-out starts) | 95% interval | Toppled | Mean lift, all runs |
+|---|---|---|---|---|
+| Pre-search settings (hand-tuned) | 71 (59%) | 50–68% | 37 | 2.2 cm |
+| CMA-tuned settings (the defaults) | 104 (87%) | 79–92% | 12 | 7.2 cm |
+| **RL policy on top of CMA, camera-only** | **115 (96%)** | **91–98%** | **3** | **9.8 cm** |
+
+On the same 120 starts, the RL policy lifted 13 boxes that the CMA settings did not, and CMA lifted 2 that the policy did not (exact McNemar test, p = 0.007). The checkpoint was chosen on a separate validation set before the test set was scored, so the 96% is not the best of many tries on the test set. CMA is itself a clear improvement on the hand-tuned settings: 39 starts against 6, p < 0.00001.
+
+![Success on held-out starts through training](bench/results/figures/learning_curve.png)
+
+*Blue: each saved policy on the 120 test starts, with its 95% interval. Orange: the same policies on the 60 validation starts used to choose one. Green: the CMA-tuned settings and their interval. Grey: success during training, where the policy adds random noise to explore.*
+
+### The benchmark
+
+**Start states.** A start is the full physics state saved at the moment the wrap enters REACH, after the camera-only stack has searched, driven, parked and turned. Every controller is run from the same saved states, so a difference in results is a difference in the grab, not in parking luck. The box starts up to 12 cm nearer or farther and 8 cm to either side of its nominal spot, and the robot up to 10 degrees off heading.
+
+| Tier | What changes | Train | Validation | Test |
+|---|---|---|---|---|
+| Nominal | Random box offset and heading; the robot parks as designed | 50 | 30 | 60 |
+| Perturbed | The same, plus a hidden error of up to 3 cm and 3 degrees in where the robot thinks it should park, standing in for a biased camera | 50 | 30 | 60 |
+
+Train starts are the only ones a learner ever sees. Validation starts are used only to choose among training checkpoints. Test starts are scored once at the end. Seeds do not overlap between splits. The camera-only stack parked successfully from all 281 starts.
+
+**Scoring.** Every run is labelled from simulator ground truth: *lifted* (at least 3 cm up and within about 45 degrees of upright at the end; this is success), *lifted but tilted*, *dropped*, *toppled*, *pushed* (slid more than 5 cm, never lifted) or *missed*. Success rates carry 95% Wilson intervals. Two controllers are compared on the same starts with an exact McNemar test, which counts only the starts where they disagree. The robot's own camera lift check is run after every grab and compared with ground truth.
+
+![How each grab ended](bench/results/figures/outcomes.png)
+
+### The learned grab
+
+The policy does not replace the CMA settings; it corrects them. At the start of five phases (REACH, SQUEEZE, CINCH, DROPUP, LEGS) it looks at 16 camera-derived numbers and outputs six small offsets: neck bend (up to ±8°), trunk bend (±10°), trunk extension (±3 cm), crouch (±3 cm), the current cable pull (±6 N, still capped at 30 N) and curl direction (±20°). With all offsets at zero it is the CMA grab exactly, which a test checks.
+
+| | |
+|---|---|
+| Algorithm | PPO (Stable-Baselines3), 6 parallel simulators, 64×64 networks, γ = 1 |
+| What the actor sees | Camera features only: the chest-camera box estimate, chest and tip-camera blob position, size and shape, the camera lift estimate after CINCH, and which phase it is. A test confirms the actor's output does not change when the ground-truth inputs change |
+| What the critic sees | The same, plus 6 ground-truth numbers (box height and tilt, true box position, which trunk segments touch the box). Used only during training, to judge how well a run is going |
+| Reward | At the end of each grab: lift in cm ÷ 10 (capped at 1.2) if the box ends upright, +0.5 for success, −0.5 for a topple. It rewards height while upright, not contact (see the reward-hacking note in [Tuning the grab with a search](#tuning-the-grab-with-a-search)) |
+| Training | 50,000 decisions, about 10,000 grabs, about 3 hours on a MacBook Pro CPU. A checkpoint every 2,000 decisions |
+
+**Why decide only five times per grab.** The robot's eyes are rendered images. Rendering is the slow part of the simulation, especially without a GPU, so a policy that looked and acted every 0.1 s would take far longer to train. Phase-level decisions keep a grab at a few seconds of compute and still let the policy react to what it sees.
+
+### What the benchmark found
+
+- **Training first made the grab worse.** At 6,000 and 10,000 decisions the policy lifted 71% of test boxes, significantly worse than CMA (p ≈ 0.0002). It passed CMA at about 26,000 decisions and stayed at 92–98% from there. Without checkpoint-by-checkpoint evaluation the dip would be invisible.
+- **The gain is largest where parking goes wrong.** On perturbed starts the policy lifted 56 of 60 against CMA's 50; on nominal starts 59 of 60 against 54. It also lifts higher: most successful grabs reach 10–12 cm against CMA's 9–10 cm.
+- **Choosing the checkpoint on the test set would have overstated the result.** Three checkpoints scored 117 of 120 on the test starts. The one chosen on validation scored 115. Reporting the best test score would have claimed 98%.
+- **The robot's self-check is overconfident.** Its camera lift check agreed with ground truth on 97–98% of grabs, but its mistakes are almost all false "lifted" calls: on boxes that were pushed, dropped, or in one case toppled. The check estimates height assuming the box has not slid sideways, so a pushed box can look raised. Earlier versions of this README called the check conservative; the benchmark shows the opposite failure is the common one.
+- **A few starts are close to impossible.** CMA and every checkpoint up to 20,000 decisions failed the same four test starts. Later checkpoints lift each of them some of the time, but none reliably, and the chosen policy still topples three of them. That points at the parking, not the grab.
+- **Results depend slightly on the machine.** The same Mac-made start states replayed with CMA on Linux gave the same label on 115 of 120 starts and 107 lifts instead of 104: within the interval, but borderline grabs flip. Each comparison here was run on one machine (macOS, Apple silicon, MuJoCo 4.1.0); the platform is recorded with every result file. The reference start made on the Mac also parks 1.9 cm farther from the box than the one made on Linux, because the two renderers give slightly different images.
+
+![Which test starts each controller lifts](bench/results/figures/per_start.png)
+
+*Each row is a controller, each column a test start, hardest on the left. Blue: lifted.*
+
+### Limits
+
+- One training run with one random seed. A second seed would show how repeatable the result is.
+- Simulation only, one box and one floor. Nothing here has met a real camera.
+- The policy adjusts the scripted grab at five moments; it does not control the trunk continuously.
+- Each controller is scored once per start. The simulation is deterministic on one machine, so repeat runs give the same result there.
+
+Full tables for every checkpoint are in [bench/results/REPORT.md](bench/results/REPORT.md); per-run rows are in `bench/results/*/results.csv`.
 
 ## Running it
 
@@ -334,6 +405,21 @@ MUJOCO_GL=osmesa python3 diag.py 1.05 0 0            # prints the true box pose 
 MUJOCO_GL=osmesa python3 tune_run.py                 # one run, one scored result line
 pip install cma && MUJOCO_GL=osmesa python3 cma_wrap.py 10   # the settings search (needs saved starts from tune_snap.py)
 ```
+
+### The v2 benchmark
+
+```bash
+pip install -r requirements.txt
+MUJOCO_GL=cgl python bench/watch.py nominal_test_006 cma                       # watch a grab (macOS: use mjpython)
+MUJOCO_GL=cgl python bench/watch.py nominal_test_006 ppo:bench/checkpoints/ppo_first_50000.zip
+MUJOCO_GL=cgl python bench/benchmark.py --controllers pre,cma --workers 6       # score on the 120 test starts
+MUJOCO_GL=cgl python bench/train_ppo.py --run mine --steps 50000 --envs 6        # train a policy
+MUJOCO_GL=cgl python bench/select_ckpt.py --run mine --workers 6                 # choose on validation, score on test
+python bench/report.py --run mine                                                # charts and REPORT.md
+python -m pytest bench/tests -q                                                  # tests
+```
+
+On Linux use `MUJOCO_GL=egl`. The start states are in `bench/starts`; regenerate them with `bench/make_starts.py` if you change MuJoCo version.
 
 ## Settings you can change without editing code
 
@@ -389,6 +475,17 @@ dev/                         Test and tuning tools. These read ground truth.
   cma_best.json                  The best settings the search found
   earlier_searches/              Scripts from earlier versions of the search (older box and trunk)
 
+bench/                       v2 benchmark and RL. Reads ground truth to score and to train.
+  make_starts.py                 Saved start states (train / validation / test, two tiers)
+  rollout.py                     One grab from a saved state; outcome labels; camera self-check
+  grab_env.py                    Gymnasium environment: five decisions per grab
+  asym_policy.py, train_ppo.py   Camera-only actor, ground-truth critic; PPO training
+  benchmark.py                   Any controllers on the same starts: intervals, labels, McNemar
+  select_ckpt.py                 Choose a checkpoint on validation, then score it on test
+  report.py, watch.py            Charts and REPORT.md; replay any start in the viewer
+  starts/, results/, checkpoints/  The start set, the results reported above, the chosen policy
+  tests/                         Unit and simulation tests
+
 docs/images/                 Figures and viewer screenshots used above
 ```
 
@@ -405,30 +502,16 @@ docs/images/                 Figures and viewer screenshots used above
 
 ### Closing the loop
 
-The grab in this repository is an open-loop, hand-parameterised sequence. Its ten settings were tuned in simulation by CMA-ES, but the controller never uses what it sees after the reach begins. The result is a narrow success region: a change of about 1 cm in the park position, or a rounding change in a setting, can flip a run from a lift to a toppled box (see [Results and honest status](#results-and-honest-status)). Closing the loop with the existing camera stream is the most direct way to widen that region.
+The grab in this repository is an open-loop, hand-parameterised sequence. Its ten settings were tuned in simulation by CMA-ES, but the controller never uses what it sees after the reach begins. The result is a narrow success region: a change of about 1 cm in the park position, or a rounding change in a setting, can flip a run from a lift to a toppled box (see [Results and honest status](#results-and-honest-status)). Closing the loop with the existing camera stream is the most direct way to widen that region; v2 does this at the phase level and measures the result.
 
-### Learning the grab with reinforcement learning
+### The learned grab, next steps
 
-We propose to replace the fixed sequence with a policy trained by reinforcement learning, under the same constraint used throughout this work: the policy may observe only camera-derived quantities and its own commands. No contact, force, encoder or inertial signal is available to it at deployment.
+[v2](#v2-a-benchmark-and-a-learned-grab-measured-on-it) built the environment, trained a camera-only residual policy and measured it. What it leaves open:
 
-**Formulation.** The task is an episodic partially observable Markov decision process. An episode starts from the parked, aligned state produced by the camera pipeline and ends when the box is lifted, dropped or toppled, or when a time limit is reached.
-
-| Element | Proposed definition |
-|---|---|
-| Observation | Box position and bearing from the chest camera, box blob area and bounding-box aspect from the chest and tip cameras, whether the box is visible, a short history of these, and the policy's own previous commands (neck, trunk, crouch, cable targets, turn rate). No joint or contact readings |
-| Action | Small per-step changes to the commanded neck bend, trunk bend and extension, crouch, the three cable forces (within the 30 N cap) and the turn rate, rate-limited so the policy cannot command impulsive motions |
-| Initial states | The saved REACH-entry states already used by the tuning search, extended with randomised park distance (about 0.45 to 0.60 m), angle, and box placement |
-| Reward | Evaluated from simulator ground truth during training only: height gain of the box while it stays upright (primary); a small shaping term for the trunk tip approaching the box; penalties for toppling, for large box displacement during the reach, and for cable force above the cap |
-| Algorithm | PPO or SAC, warm-started by behaviour cloning of the scripted wrap so that training begins from a policy that already lifts in part of the state space |
-| Critic | Asymmetric: the critic may see the true box pose, the actor sees cameras only. Ground truth is used for learning and never reaches the deployed policy |
-
-**Reward design risk.** The earlier parameter search illustrated reward hacking directly: a score that rewarded contact found settings that touched the box by knocking it flat. The reward above therefore counts height gained while upright and treats contact only as a weak guide. Reward terms and weights remain to be chosen and ablated.
-
-**Sim-to-real.** Domain randomisation over lighting, box colour tolerance, camera pose error, friction and cable stiffness is planned, together with latency and image-noise models on the chest-camera stream.
-
-**Evaluation.** Success rate and lift height over a held-out set of start poses, compared against the scripted wrap and the CMA-tuned wrap, with the same six-start protocol used in this repository, then a wider sweep of park distance and heading. The main hypothesis is that a closed-loop policy widens the range of park positions from which the box is lifted and keeps it upright, rather than only raising the lift height.
-
-**Status.** No training environment has been built. The environment, observation set and reward are described here as a design, not as results.
+- **More seeds and longer training.** One run is a single sample of what PPO does here; the validation curve had not clearly levelled off at 50,000 decisions.
+- **Continuous control.** Decisions every 0.1 s instead of five per grab, once rendering is fast enough.
+- **A better self-check.** The camera lift check should account for the box sliding before it is trusted to report success.
+- **Sim-to-real.** Randomised lighting, box colour, camera pose error, friction and cable stiffness, then image noise and latency on the chest-camera stream.
 
 ### Hardware and carry quality
 

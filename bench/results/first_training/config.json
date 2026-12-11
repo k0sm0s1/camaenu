@@ -1,0 +1,48 @@
+{
+ "run": "first",
+ "steps": 50000,
+ "envs": 6,
+ "n_steps": 125,
+ "batch": 100,
+ "epochs": 10,
+ "lr": 0.0003,
+ "log_std": -1.0,
+ "ent": 0.0,
+ "ckpt_every": 2000,
+ "tiers": [
+  "nominal",
+  "perturbed"
+ ],
+ "seed": 0,
+ "resume": "bench/runs/first/checkpoints/ppo_20250.zip",
+ "n_train_starts": 100,
+ "gamma": 1.0,
+ "gae_lambda": 0.95,
+ "clip_range": 0.2,
+ "net_arch": {
+  "pi": [
+   64,
+   64
+  ],
+  "vf": [
+   64,
+   64
+  ]
+ },
+ "actor_dim": 16,
+ "obs_dim": 22,
+ "action_scale": {
+  "nk": 8.0,
+  "tp": 10.0,
+  "td": 0.03,
+  "cr": 0.03,
+  "m": 6.0,
+  "psi": 20.0
+ },
+ "base": "CMA_TUNED",
+ "mujoco": "4.1.0",
+ "torch": "2.15.0",
+ "git_commit": "ef13eb2",
+ "vision_frame": "160x120",
+ "created": "2026-12-11 16:52"
+}
