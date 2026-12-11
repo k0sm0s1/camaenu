@@ -8,3 +8,6 @@ __pycache__/
 # benchmark start states: regenerate with bench/make_starts.py (they depend on the MuJoCo version)
 bench/starts/
 .pytest_cache/
+
+# training runs (checkpoints, logs); commit the ones you report deliberately
+bench/runs/
