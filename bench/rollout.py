@@ -129,6 +129,7 @@ def privileged_obs():
 
 
 PRIV_DIM = 6
+LAST_WRAP = None                                  # the BoxWrap of the most recent episode (holding pose)
 
 
 # ---------------------------------------------------------------- classifier
@@ -208,6 +209,8 @@ def episode(start_path, params=None, camera_verify=True, early_stop=True, want_p
             # early stop: box flat on the floor and nothing left that can pick it up
             if early_stop and up < 0.2 and z < 0.03 and wrap.phase in ("DROPUP", "HOLD2", "LEGS", "CARRY"):
                 break
+    global LAST_WRAP
+    LAST_WRAP = wrap                                # pick-and-place continues from the holding pose
     z, up, xy = _box_truth()
     log = dict(final_lift_cm=round((z - CUBE0) * 100, 2), final_up=round(up, 3), min_up=round(min_up, 3),
                peak_lift_cm=round(max(peak, (z - CUBE0) * 100 if up > UPRIGHT_MIN else peak), 2),
