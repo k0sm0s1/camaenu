@@ -1,0 +1,215 @@
+{
+ "created": "2026-12-11 14:07",
+ "git_commit": "162e07a",
+ "mujoco": "4.1.0",
+ "starts_mujoco": "4.1.0",
+ "vision_frame": "160x120",
+ "split": "test",
+ "tiers": [
+  "nominal",
+  "perturbed"
+ ],
+ "controllers": [
+  "pre",
+  "cma"
+ ],
+ "limit": null,
+ "start_set": {
+  "attempted": 120,
+  "reached_reach": 120,
+  "note": "starts where the camera-only stack failed to park are excluded from scoring"
+ },
+ "success_definition": "lift >= 3 cm and cos(tilt) >= 0.70 at the end (ground truth)",
+ "summary": {
+  "pre": {
+   "nominal": {
+    "n": 60,
+    "successes": 32,
+    "success_rate": 0.5333,
+    "wilson95": [
+     0.4089,
+     0.6537
+    ],
+    "mean_lift_cm": 2.09,
+    "labels": {
+     "lifted": 32,
+     "lifted_tilted": 9,
+     "dropped": 0,
+     "toppled": 19,
+     "pushed": 0,
+     "missed": 0
+    },
+    "camera_check": {
+     "TP": 32,
+     "FP": 9,
+     "FN": 0,
+     "TN": 19,
+     "no_view": 0,
+     "accuracy": 0.85
+    }
+   },
+   "perturbed": {
+    "n": 60,
+    "successes": 39,
+    "success_rate": 0.65,
+    "wilson95": [
+     0.5236,
+     0.7583
+    ],
+    "mean_lift_cm": 2.37,
+    "labels": {
+     "lifted": 39,
+     "lifted_tilted": 2,
+     "dropped": 1,
+     "toppled": 18,
+     "pushed": 0,
+     "missed": 0
+    },
+    "camera_check": {
+     "TP": 39,
+     "FP": 2,
+     "FN": 0,
+     "TN": 19,
+     "no_view": 0,
+     "accuracy": 0.9667
+    }
+   },
+   "all": {
+    "n": 120,
+    "successes": 71,
+    "success_rate": 0.5917,
+    "wilson95": [
+     0.5022,
+     0.6754
+    ],
+    "mean_lift_cm": 2.23,
+    "labels": {
+     "lifted": 71,
+     "lifted_tilted": 11,
+     "dropped": 1,
+     "toppled": 37,
+     "pushed": 0,
+     "missed": 0
+    },
+    "camera_check": {
+     "TP": 71,
+     "FP": 11,
+     "FN": 0,
+     "TN": 38,
+     "no_view": 0,
+     "accuracy": 0.9083
+    }
+   }
+  },
+  "cma": {
+   "nominal": {
+    "n": 60,
+    "successes": 54,
+    "success_rate": 0.9,
+    "wilson95": [
+     0.7985,
+     0.9534
+    ],
+    "mean_lift_cm": 7.81,
+    "labels": {
+     "lifted": 54,
+     "lifted_tilted": 0,
+     "dropped": 0,
+     "toppled": 4,
+     "pushed": 2,
+     "missed": 0
+    },
+    "camera_check": {
+     "TP": 54,
+     "FP": 2,
+     "FN": 0,
+     "TN": 4,
+     "no_view": 0,
+     "accuracy": 0.9667
+    }
+   },
+   "perturbed": {
+    "n": 60,
+    "successes": 50,
+    "success_rate": 0.8333,
+    "wilson95": [
+     0.7197,
+     0.9069
+    ],
+    "mean_lift_cm": 6.6,
+    "labels": {
+     "lifted": 50,
+     "lifted_tilted": 0,
+     "dropped": 1,
+     "toppled": 8,
+     "pushed": 1,
+     "missed": 0
+    },
+    "camera_check": {
+     "TP": 50,
+     "FP": 2,
+     "FN": 0,
+     "TN": 8,
+     "no_view": 0,
+     "accuracy": 0.9667
+    }
+   },
+   "all": {
+    "n": 120,
+    "successes": 104,
+    "success_rate": 0.8667,
+    "wilson95": [
+     0.7944,
+     0.9162
+    ],
+    "mean_lift_cm": 7.21,
+    "labels": {
+     "lifted": 104,
+     "lifted_tilted": 0,
+     "dropped": 1,
+     "toppled": 12,
+     "pushed": 3,
+     "missed": 0
+    },
+    "camera_check": {
+     "TP": 104,
+     "FP": 4,
+     "FN": 0,
+     "TN": 12,
+     "no_view": 0,
+     "accuracy": 0.9667
+    }
+   }
+  }
+ },
+ "paired": [
+  {
+   "a": "pre",
+   "b": "cma",
+   "tier": "nominal",
+   "n": 60,
+   "a_only_success": 3,
+   "b_only_success": 25,
+   "mcnemar_p": 3e-05
+  },
+  {
+   "a": "pre",
+   "b": "cma",
+   "tier": "perturbed",
+   "n": 60,
+   "a_only_success": 3,
+   "b_only_success": 14,
+   "mcnemar_p": 0.01273
+  },
+  {
+   "a": "pre",
+   "b": "cma",
+   "tier": "all",
+   "n": 120,
+   "a_only_success": 6,
+   "b_only_success": 39,
+   "mcnemar_p": 0.0
+  }
+ ],
+ "wall_s": 158.4
+}
