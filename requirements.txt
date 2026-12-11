@@ -2,3 +2,7 @@ mujoco>=3.0
 numpy
 # optional, only for dev/cma_wrap.py
 cma
+# optional, only for bench/ (v2 benchmark and RL env); bench numbers were made with mujoco 4.1.0
+gymnasium>=1.0
+stable-baselines3>=2.3
+pytest

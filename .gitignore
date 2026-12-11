@@ -4,3 +4,7 @@ __pycache__/
 .DS_Store
 /tmp/
 *.npz
+
+# benchmark start states: regenerate with bench/make_starts.py (they depend on the MuJoCo version)
+bench/starts/
+.pytest_cache/
