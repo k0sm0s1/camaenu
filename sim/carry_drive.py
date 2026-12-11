@@ -46,6 +46,7 @@ NEAR_X = 1.3                    # m: the head cameras see the pad from here in
 HEAD_CAMS = ("trunk_cam", "eye_left", "eye_right")
 LOOK_EVERY = 50                 # physics ticks between camera looks (10 Hz)
 K_YAW, MAX_TURN = 1.6, 0.4
+REAIM = math.radians(12)         # blind drive: a far-camera sighting this far off the nose -> re-aim
 SEARCH_TIMEOUT = 85.0           # s (a full turn at SPIN ~ 72 s)
 TIMEOUT = 200.0
 LOST_PAD_T = 3.0
@@ -53,8 +54,12 @@ BOX_LOST_T = 1.5                # s without the red box in the chest/tip cameras
 
 
 class CarryToPad:
-    def __init__(self, wrap, color="blue", verbose=False):
+    def __init__(self, wrap, color="blue", verbose=False, prior=None):
+        """prior: optional (bearing_rad, range_m) of the pad from the nose, from the look-around made
+        before the grab. It sets which way to search (the short way round), and if the pad is
+        already about straight ahead (where carrying hides it), the robot drives at it straight away."""
         self.wrap, self.color, self.verbose = wrap, color, verbose
+        self.prior = prior
         self.state, self.reason = "idle", ""
         self.t = self.state_t = 0.0
         self._tick = 0
@@ -69,6 +74,16 @@ class CarryToPad:
         self.log = []
 
     def start(self):
+        if self.prior is not None and np.isfinite(self.prior[0]):
+            # While carrying, the cameras only see the floor out to ~2.6 m and nothing within ~20 deg of
+            # the nose, so a zone 3 m away can be invisible from here at every heading. Turn to where
+            # the look-around saw it (by time, the short way), then drive at it blind; the cameras take
+            # over as soon as it comes into view.
+            b, r = self.prior
+            self.side = 1.0 if b >= 0 else -1.0
+            self._timer, self._range = abs(b) / YAW_RATE, r
+            return self._go("blind_turn", f"look-around put the pad {math.degrees(b):+.0f} deg, {r:.1f} m: "
+                                          f"turning {'left' if b >= 0 else 'right'} {self._timer:.1f} s by time")
         self._go("search", "carrying; looking for the pad")
 
     def _go(self, state, why=""):
@@ -154,6 +169,10 @@ class CarryToPad:
         if self.state == "blind_drive":
             if self._near_view():
                 return self._go("approach", f"head cameras see the pad at x={p.x:.2f} y={p.y:+.2f}")
+            if p is not None and not p.clipped and p.cam not in HEAD_CAMS:
+                err = math.atan2(p.y - HOLD_Y, p.x)
+                if abs(err) > REAIM:
+                    return self._go("sight", f"pad in view {math.degrees(err):+.0f} deg off the nose: re-aiming")
             if self.state_t >= self._timer:
                 return self._go("search", "blind drive ended without seeing the pad")
             self.direction = V_DRIVE

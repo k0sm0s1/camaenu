@@ -18,7 +18,9 @@ import multiprocessing as mp
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STARTS = os.path.join(HERE, "..", "bench", "starts")
+STARTS = os.path.join(HERE, "..", "bench", os.environ.get("CARRY_STARTS", "starts"))
+# CARRY_STARTS=starts_pp uses the pick-and-place starts (bench/make_pp_starts.py): the pads are part of
+# the start and the carry gets the look-around's estimate of where B is (CARRY_PRIOR=0 to ignore it).
 CUBE0 = 0.1005
 
 
@@ -35,6 +37,8 @@ def one(job):
     name = os.path.basename(path)[:-4]
     t_wall = time.time()
 
+    S = np.load(path)
+    pp = "prior_bearing" in S.files
     rollout.restore(path)
     box0 = d.xpos[gt.CUBE][:2].copy()
     log, _ = rollout.run(path, rollout.Scripted(rollout.CMA_TUNED, "cma"), camera_verify=False, early_stop=False)
@@ -45,6 +49,21 @@ def one(job):
     wrap = rollout.LAST_WRAP
 
     # zones: A where the box stood, B 2-3 m away in any direction from the robot
+    if pp:
+        pad_b = d.mocap_pos[m.body("pad_b").mocapid[0]].copy()
+        tor = d.xpos[core.torso_body]
+        R = d.xmat[core.torso_body].reshape(3, 3)
+        yaw = math.atan2(R[1, 0], R[0, 0])
+        dv = pad_b[:2] - tor[:2]
+        b = math.atan2(dv[1], dv[0]) - yaw
+        row.update(pad_range=round(float(np.linalg.norm(dv)), 2),
+                   pad_bearing_deg=round(math.degrees(math.atan2(math.sin(b), math.cos(b)))),
+                   prior_bearing_deg=None if not np.isfinite(S["prior_bearing"]) else
+                   round(math.degrees(float(S["prior_bearing"]))))
+        prior = None
+        if os.environ.get("CARRY_PRIOR", "1") != "0" and np.isfinite(S["prior_bearing"]):
+            prior = (float(S["prior_bearing"]), float(S["prior_range"]))
+        return _drive(row, m, d, gt, carry_drive, wrap, pad_b, prior, t_wall)
     R = d.xmat[core.torso_body].reshape(3, 3)
     yaw = math.atan2(R[1, 0], R[0, 0])
     r, b = float(rng.uniform(2.0, 3.0)), float(rng.uniform(-math.pi, math.pi))
@@ -55,7 +74,12 @@ def one(job):
     mujoco.mj_kinematics(m, d)
     row.update(pad_range=round(r, 2), pad_bearing_deg=round(math.degrees(b)))
 
-    ctl = carry_drive.CarryToPad(wrap)
+    return _drive(row, m, d, gt, carry_drive, wrap, pad_b, None, t_wall)
+
+
+def _drive(row, m, d, gt, carry_drive, wrap, pad_b, prior, t_wall):
+    import mujoco
+    ctl = carry_drive.CarryToPad(wrap, prior=prior)
     ctl.start()
     dt = m.opt.timestep
     n, drop_t, min_lift = 0, None, 99.0
@@ -85,7 +109,8 @@ def one(job):
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 8
     workers = int(sys.argv[2]) if len(sys.argv) > 2 else 2
-    paths = sorted(glob.glob(os.path.join(STARTS, "*_train_*.npz")))
+    split = os.environ.get("CARRY_SPLIT", "train")
+    paths = sorted(glob.glob(os.path.join(STARTS, f"*_{split}_*.npz")))
     step = max(1, len(paths) // n)
     jobs = list(enumerate(paths[::step][:n]))
     t0 = time.time(); rows = []
@@ -105,7 +130,8 @@ def main():
         if offs:
             print(f"  parked: box-to-pad-centre median {np.median(offs):.1f} cm, max {max(offs):.1f} cm")
         print(f"  failures: {[ (r['start'], r['why']) for r in lifted if r['result'] != 'parked']}")
-    out = os.path.join(HERE, "..", "bench", "results", "carry_test.json")
+    out = os.path.join(HERE, "..", "bench", "results",
+                       "carry_test.json" if STARTS.endswith("starts") else "carry_test_pp.json")
     json.dump(dict(env={k: v for k, v in os.environ.items() if k.startswith("CARRY_")}, rows=rows),
               open(out, "w"), indent=1)
 

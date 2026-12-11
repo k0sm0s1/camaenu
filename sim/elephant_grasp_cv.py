@@ -81,14 +81,17 @@ ALPHA = 0.6              # low-pass weight on the newest estimate
 DISPLACE_ABORT = float(os.environ.get("STACK_DISPLACE_ABORT", "0.20"))    # m the box may move during the wrap before we call it knocked
 WRAP_WATCH_EVERY = 100   # ticks between cameras checks during the wrap (~5 Hz)
 MAX_SETTLE_RETRIES = 3
+LOOK_MIN_T = 15.0        # s: the look-around turn cannot end before this (a full turn takes ~26 s)
+LOOK_TIMEOUT = 45.0
 FAR_CAM_ABOVE = 1.8      # m: beyond this (or when the box is lost) the eye cameras are used too
 LIFT_OK = 0.01           # m: the camera must see the box's bottom edge at least this far off the floor
 FLAT_HEIGHT = 0.15       # m: a box the cameras measure shorter than this has been knocked over
 
 
 class AutonomousStack:
-    def __init__(self, verbose=True):
+    def __init__(self, verbose=True, look_for=None):
         self.verbose = verbose
+        self.look_for = look_for    # pick-and-place: colour of the drop zone to locate before grabbing (or None)
         self.wrap = gs.BoxWrap(verbose=verbose)
         self.state = "idle"
         self.reason = ""
@@ -108,6 +111,8 @@ class AutonomousStack:
         self._ok_frames = 0
         self._turning = False
         self._settle_samples = []
+        self._looked = False        # look-around (pick-and-place) done
+        self.pad_prior = None       # what it found: direction of the zone relative to the box, and range
         self._retries = 0
         self.ref_est = None         # box estimate at the moment the wrap started
         self.psi = None
@@ -217,6 +222,9 @@ class AutonomousStack:
     def _decide(self, frame_dt):
         e = self.est if (self.est is not None and self.est_age < 0.2) else None
 
+        if self.state == "lookaround":
+            return self._lookaround(e)
+
         if self.state == "search":
             self.direction = self.turn_bias = 0.0
             self.spin = SEARCH_RATE
@@ -305,6 +313,10 @@ class AutonomousStack:
                     if self._retries > MAX_SETTLE_RETRIES:
                         return self.fail("could not hold the park position")
                     return self._go("align", f"drifted off the spot (x={fx:.2f}, y={fy:+.2f})")
+                if self.look_for and not self._looked:
+                    self._look_box0 = math.atan2(fy, fx)
+                    self._look_hits = []
+                    return self._go("lookaround", f"parked; one full turn to locate the {self.look_for} zone first")
                 self.ref_est = vision.BoxEstimate(fx, fy, self.est.cam if self.est else "?", "settled", 0.0)
                 self.psi = gs.PSI_FALLBACK * (1.0 if PARK_Y >= 0 else -1.0)   # curl TOWARD the box (mirrored if it is on the right)
                 tv = vision.tip_view()
@@ -324,6 +336,37 @@ class AutonomousStack:
                 self._displaced_frames = 0
                 self._go("wrap")
             return
+
+    # ---- look-around (pick-and-place) -------------------------------------------------------
+    def _lookaround(self, e):
+        """Before grabbing, with the trunk empty (fast turning is safe), spin one full turn and note
+        where the drop zone is RELATIVE TO THE BOX. Turning while carrying must be slow (it shakes the
+        box loose), so knowing the short way round matters. The turn is self-calibrating: it ends when
+        the box is back at the bearing it started from, so the angle turned at any moment is
+        2*pi * t / T_full (own commands at a constant rate), corrected by the small residual bearing."""
+        self.direction = self.turn_bias = 0.0
+        self.spin = SEARCH_RATE
+        pad = vision.see_pad(self.look_for)
+        if pad is not None and not pad.clipped:
+            self._look_hits.append((self.state_t, pad.bearing, pad.range))
+        back = e is not None and self.state_t > LOOK_MIN_T and abs(e.bearing - self._look_box0) < 0.12
+        if not back and self.state_t <= LOOK_TIMEOUT:
+            return
+        self.spin = 0.0
+        self._looked = True
+        if back and self._look_hits:
+            total = 2 * math.pi + (self._look_box0 - e.bearing)          # angle actually turned
+            vec = np.zeros(2)
+            for t, b, _ in self._look_hits:
+                phi = b + total * t / self.state_t - self._look_box0   # zone direction minus box direction
+                vec += [math.cos(phi), math.sin(phi)]
+            phi = math.atan2(vec[1], vec[0])
+            rng = float(np.mean([r for _, _, r in self._look_hits]))
+            self.pad_prior = dict(phi_box=phi, range=rng, sightings=len(self._look_hits), turn_s=round(self.state_t, 1))
+            self._go("align", f"{self.look_for} zone is {math.degrees(phi):+.0f} deg from the box, ~{rng:.1f} m "
+                              f"({len(self._look_hits)} sightings, full turn {self.state_t:.1f} s); re-parking")
+        else:
+            self._go("align", f"{self.look_for} zone not located during the look-around; re-parking")
 
     # ---- wrap + watch ---------------------------------------------------------------------
     def _advance_command(self, dt):
