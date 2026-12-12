@@ -12,6 +12,7 @@ the moment the wrap enters REACH, with the pad positions and what the robot lear
 and, for scoring only, the true bearing of B from the nose at REACH (true_bearing_deg).
 
 Usage:  MUJOCO_GL=egl python3 bench/make_pp_starts.py [n_train] [n_val] [n_test] [workers]
+        PP_OUT=starts_pp_nolook PP_LOOK=0 ...   same seeds, no look-around (control)
 Output: bench/starts_pp/*.npz + manifest.json
 """
 import json
@@ -24,7 +25,8 @@ import multiprocessing as mp
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "starts_pp")
+OUT = os.path.join(HERE, os.environ.get("PP_OUT", "starts_pp"))
+LOOK = os.environ.get("PP_LOOK", "1") != "0"     # PP_LOOK=0: same starts without the look-around (to measure its cost)
 TIERS = ("nominal", "perturbed")
 SEED_BASE = {("nominal", "train"): 110_000, ("nominal", "val"): 120_000, ("nominal", "test"): 130_000,
              ("perturbed", "train"): 140_000, ("perturbed", "val"): 150_000, ("perturbed", "test"): 160_000}
@@ -84,7 +86,7 @@ def make_one(job):
     d.mocap_pos[pb] = [b[0], b[1], 0.0005]
     mujoco.mj_forward(m, d); gt.settle(200)
 
-    st = cv.AutonomousStack(verbose=False, look_for="blue"); st.start(); dt = m.opt.timestep
+    st = cv.AutonomousStack(verbose=False, look_for="blue" if LOOK else None); st.start(); dt = m.opt.timestep
     name = f"{tier}_{split}_{idx:03d}"
     rec = dict(name=name, tier=tier, split=split, seed=seed, **s)
     t0 = time.time()
