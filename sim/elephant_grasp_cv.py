@@ -84,11 +84,48 @@ MAX_SETTLE_RETRIES = 3
 LOOK_MIN_T = 15.0        # s: the look-around turn cannot end before this (a full turn takes ~26 s)
 LOOK_TIMEOUT = 45.0
 LOOK_STILL_T = 1.5       # s: stand still after the look-around before fixing the zone's direction
+HOME_PAD = "yellow"      # zone A: the floor marker used to return to the look-around's start
+LH_SPIN, LH_V = 0.3, 0.3 # turn and drive commands for the return (the pivot model is for 0.3)
+LH_POS_TOL, LH_ANG_TOL = 0.04, math.radians(2.0)
+LH_ITERS, LH_SETTLE, LH_TIMEOUT = 1, 0.6, 60.0   # one move: repeats did not get closer (each move is good to ~7 cm)
+LH_TURN_LEAD = math.radians(0.5)
+PIVOT_LEFT = np.array([0.060, 0.350])    # m, robot frame: a slow left spin pivots about this point
+PIVOT_RIGHT = np.array([0.060, -0.210])  # and a slow right spin about this one (10 turns, 5-90 deg)
+DRIVE_SPEED_PER_UNIT = 0.258   # m/s per unit wheel command, straight (as carry_drive.SPEED_PER_UNIT)
 ODO_K_SPIN = math.radians(0.81)    # yaw per (right-left wheel command, rad/s) per s, turning in place
 ODO_K_DRIVE = math.radians(0.18)   # same while driving (much less: the wheels mostly roll)
 FAR_CAM_ABOVE = 1.8      # m: beyond this (or when the box is lost) the eye cameras are used too
 LIFT_OK = 0.01           # m: the camera must see the box's bottom edge at least this far off the floor
 FLAT_HEIGHT = 0.15       # m: a box the cameras measure shorter than this has been knocked over
+
+
+def _rot(a):
+    c, s_ = math.cos(a), math.sin(a)
+    return np.array([[c, -s_], [s_, c]])
+
+
+def _pivot(a):
+    """Where the torso origin goes (robot frame) when the robot turns by a with a slow (LH_SPIN) spin:
+    the turn pivots about PIVOT_LEFT / PIVOT_RIGHT, not about the torso."""
+    c = PIVOT_LEFT if a > 0 else PIVOT_RIGHT
+    return c - _rot(a) @ c
+
+
+def _return_plan(g, h):
+    """Turn a, drive d, turn -h-a, chosen so the robot ends at g (robot frame) with heading -h under
+    the pivot model: a is searched on a grid, d is then a projection; small turns are preferred."""
+    best = None
+    for a in np.radians(np.arange(-90.0, 90.25, 0.25)):
+        b = -h - a
+        need = g - _pivot(a) - _rot(a) @ _pivot(b)        # what the straight drive must cover
+        u = np.array([math.cos(a), math.sin(a)])
+        d = float(need @ u)
+        err = float(np.linalg.norm(need - d * u))
+        cost = err + 0.002 * (abs(a) + abs(b)) + 0.01 * abs(d)
+        if best is None or cost < best[0]:
+            best = (cost, a, d, b)
+    _, a, d, b = best
+    return [("turn", float(a)), ("drive", d), ("turn", float(b))]
 
 
 class AutonomousStack:
@@ -117,6 +154,8 @@ class AutonomousStack:
         self._looked = False        # look-around (pick-and-place) done
         self.pad_prior = None       # what it found: direction of the zone relative to the box, and range
         self._odo_on, self._odo_yaw = False, 0.0
+        self._home, self._lh = None, None
+        self._man_on, self._man_yaw = False, 0.0
         self._retries = 0
         self.ref_est = None         # box estimate at the moment the wrap started
         self.psi = None
@@ -196,8 +235,12 @@ class AutonomousStack:
         if not self.active:
             return
         self._step(dt)
-        if self._odo_on:
-            self._odometry(dt)
+        if self._odo_on or self._man_on:
+            dy = self._odometry(dt)
+            if self._odo_on:
+                self._odo_yaw += dy
+            if self._man_on:
+                self._man_yaw += dy
 
     def _step(self, dt):
         self.t += dt
@@ -235,6 +278,8 @@ class AutonomousStack:
             return self._lookaround(e)
         if self.state == "lookstill":
             return self._lookstill(e)
+        if self.state == "lookhome":
+            return self._lookhome(e)
 
         if self.state == "search":
             self.direction = self.turn_bias = 0.0
@@ -247,6 +292,7 @@ class AutonomousStack:
                     # the box, so it met the box at a different face angle and toppled it.)
                     self._look_box0 = e.bearing
                     self._look_hits = []
+                    self._home = vision.see_pad_pose(HOME_PAD)   # zone A as a compass/odometer (or None)
                     return self._go("lookaround", f"box seen; one full turn to locate the {self.look_for} zone first")
                 self._go("approach", f"box seen: x={e.x:.2f} y={e.y:+.2f} via {e.cam}")
             elif self.state_t > SEARCH_TIMEOUT:
@@ -383,22 +429,92 @@ class AutonomousStack:
             self._go("search", f"{self.look_for} zone not located during the look-around")
 
     def _lookstill(self, e):
-        """Wait for the spin to die out (the robot coasts several degrees after a fast turn), then fix
-        where the zone is in the robot's own frame and start counting the robot's turns from here."""
+        """Wait for the spin to die out (the robot coasts after a fast turn), then go back to the exact
+        spot and heading it spun from, so the approach and grab are the same as without the look-around."""
         self.direction = self.turn_bias = self.spin = 0.0
-        if self.state_t < LOOK_STILL_T or (e is None and self.state_t < LOOK_STILL_T + 2.0):
+        if self.state_t < LOOK_STILL_T:
             return
-        if e is not None:
+        if self._home is not None:
+            self._lh = dict(step="measure", plan=[], iters=0, t0=self.state_t)
+            return self._go("lookhome", "back to where the look-around started (zone A as the reference)")
+        self._fix_zone(e)
+
+    def _lookhome(self, e):
+        """The spin moves the robot 10-30 cm and that changes which side it meets the stick from, which
+        costs grabs. Zone A is fixed on the floor, so its pose in the robot's frame says exactly where
+        the start spot is (its edges rotate by -h when the robot turns by h). This robot cannot steer
+        while driving (turn_bias barely turns it) and its slow in-place turns pivot about a point near
+        the inner wheels (PIVOT_LEFT/RIGHT, measured), so the way back is planned as turn / straight
+        drive / turn with that pivot model, executed by own commands (turns by odometry, drive by time),
+        then re-measured on zone A and repeated."""
+        lh = self._lh
+        if lh["step"] == "measure":
+            self.direction = self.turn_bias = self.spin = 0.0
+            if self.state_t - lh["t0"] < LH_SETTLE:
+                return
+            pp = vision.see_pad_pose(HOME_PAD)
+            if pp is None:
+                if self.state_t - lh["t0"] > LH_SETTLE + 2.0:
+                    return self._fix_zone(e, "zone A out of view; stopped where it was")
+                return
+            hm = self._home
+            h = (hm.angle - pp.angle + math.pi / 4) % (math.pi / 2) - math.pi / 4   # turned left by h since the start
+            c, s_ = math.cos(-h), math.sin(-h)
+            g = np.array([pp.x - (c * hm.x - s_ * hm.y), pp.y - (s_ * hm.x + c * hm.y)])  # the start spot, robot frame
+            rho = float(np.hypot(*g))
+            lh.setdefault("first", (round(100 * rho, 1), round(math.degrees(h), 1)))
+            if os.environ.get("LH_DEBUG"):
+                print(f"[lookhome] t={self.state_t:5.1f} off {100 * rho:5.1f} cm g=({100 * g[0]:+.1f},{100 * g[1]:+.1f}) "
+                      f"h={math.degrees(h):+5.1f} {pp.cam}", flush=True)
+            done = rho < LH_POS_TOL and abs(h) < LH_ANG_TOL
+            if done or lh["iters"] >= LH_ITERS or self.state_t > LH_TIMEOUT:
+                what = "returned" if done else "return stopped"
+                return self._fix_zone(e, f"{what}: off by {100 * rho:.1f} cm, {math.degrees(h):+.1f} deg "
+                                         f"(was {lh['first'][0]} cm, {lh['first'][1]:+} deg)")
+            lh["iters"] += 1
+            lh["plan"] = _return_plan(g, h)
+            return self._lh_next()
+        kind, val = lh["step"], lh["val"]
+        if kind == "turn":
+            if abs(self._man_yaw) >= abs(val) - LH_TURN_LEAD:
+                return self._lh_next()
+            self.direction = self.turn_bias = 0.0
+            self.spin = LH_SPIN if val > 0 else -LH_SPIN
+        elif kind == "drive":
+            self.spin = self.turn_bias = 0.0
+            if self.state_t - lh["ts"] >= abs(val) / (DRIVE_SPEED_PER_UNIT * LH_V):
+                return self._lh_next()
+            self.direction = LH_V if val > 0 else -LH_V
+
+    def _lh_next(self):
+        lh = self._lh
+        self.direction = self.turn_bias = self.spin = 0.0
+        while lh["plan"]:
+            lh["step"], lh["val"] = lh["plan"].pop(0)
+            if (lh["step"] == "turn" and abs(lh["val"]) > LH_TURN_LEAD) or (lh["step"] == "drive" and abs(lh["val"]) > 0.005):
+                lh["ts"] = self.state_t
+                self._man_yaw, self._man_on = 0.0, lh["step"] == "turn"
+                return
+        lh["step"], lh["t0"], self._man_on = "measure", self.state_t, False
+
+    def _fix_zone(self, e, note=""):
+        """Fix where the zone is in the robot's own frame and start counting the robot's turns from here."""
+        self.direction = self.turn_bias = self.spin = 0.0
+        self._man_on = False
+        if note and self.pad_prior is not None:
+            self.pad_prior["home"] = note
+        if e is not None and self.pad_prior is not None:
             psi = self.pad_prior["phi_box"] + e.bearing       # zone direction from the nose, now
             r = self.pad_prior["range"]
             self._odo_pad = np.array([r * math.cos(psi), r * math.sin(psi)])
             self._odo_box = np.array([e.x, e.y])
             self._odo_yaw = 0.0
             self._odo_on = True
-            self._go("search", f"zone fixed at {math.degrees(psi):+.0f} deg from the nose; dead-reckoning turns from here")
+            self._go("search", (note + "; " if note else "") +
+                     f"zone fixed at {math.degrees(psi):+.0f} deg from the nose; dead-reckoning turns from here")
         else:
             self.pad_prior = None
-            self._go("search", "box not seen after the look-around; zone direction dropped")
+            self._go("search", (note + "; " if note else "") + "box not seen; zone direction dropped")
 
     def _odometry(self, dt):
         """Heading change from the robot's OWN wheel commands (no sensing): skid-steer yaw rate is
@@ -408,7 +524,7 @@ class AutonomousStack:
         left = 0.5 * (ctrl[core.WHEEL_ACT["fl"]] + ctrl[core.WHEEL_ACT["rl"]])
         right = 0.5 * (ctrl[core.WHEEL_ACT["fr"]] + ctrl[core.WHEEL_ACT["rr"]])
         k = ODO_K_SPIN if left * right < 0 else ODO_K_DRIVE
-        self._odo_yaw += k * (right - left) * dt
+        return k * (right - left) * dt
 
     def pad_bearing_now(self, box_xy=None):
         """Where the look-around zone is now, from the nose: (bearing rad, range m), or None.

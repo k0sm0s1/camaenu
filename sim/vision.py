@@ -475,6 +475,69 @@ def pad_estimate(cam_name, color, img=None, stride=1):
     return PadEstimate(float(hits[:, 0].mean()), float(hits[:, 1].mean()), cam_name, int(down.sum()), clipped)
 
 
+@dataclass
+class PadPose:
+    x: float               # pad centre, torso frame (from the fitted square, not the pixel mean)
+    y: float
+    angle: float           # rotation of the pad's edges in the torso frame, rad, in [-pi/4, pi/4)
+    cam: str
+    pixels: int
+    fit: float             # fraction of the fitted square covered by pad pixels (1 = clean)
+
+
+def pad_pose(cam_name, color, img=None, half=PAD_HALF):
+    """Position AND rotation of a square floor pad: every pad pixel is projected to the floor, then
+    the square orientation that fits the projected points in the smallest box is chosen (a square's
+    edges are only defined modulo 90 deg). A fixed floor marker seen this way is a compass: if the
+    robot turns by h, the pad's angle in the robot frame changes by -h. Returns None unless the pad
+    is fully in view (a clipped pad gives a wrong box)."""
+    if img is None:
+        img = render(cam_name)
+    if img is None:
+        return None
+    mask = COLOR_MASKS[color](img)
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 4 * MIN_PIXELS:
+        return None
+    if ys.min() == 0 or xs.min() == 0 or ys.max() >= FRAME_H - 1 or xs.max() >= FRAME_W - 1:
+        return None
+    p, R = camera_pose(cam_name)
+    f = _focal_px(cam_name)
+    u, v = xs + 0.5, ys + 0.5
+    d_cam = np.stack([(u - FRAME_W / 2.0) / f, -(v - FRAME_H / 2.0) / f, -np.ones_like(u)], axis=1)
+    dirs = d_cam @ R.T
+    down = dirs[:, 2] < -0.02
+    if down.sum() < 4 * MIN_PIXELS:
+        return None
+    t = (-base_height() - p[2]) / dirs[down, 2]
+    pts = p[None, :2] + t[:, None] * dirs[down, :2]
+    best = None
+    for a in np.radians(np.arange(-45.0, 45.0, 0.5)):
+        c, s_ = math.cos(a), math.sin(a)
+        q = pts @ np.array([[c, -s_], [s_, c]])          # points in a frame rotated by a
+        lo, hi = q.min(0), q.max(0)
+        area = (hi[0] - lo[0]) * (hi[1] - lo[1])
+        if best is None or area < best[0]:
+            best = (area, a, lo, hi)
+    area, a, lo, hi = best
+    mid = (lo + hi) / 2.0
+    c, s_ = math.cos(a), math.sin(a)
+    cx, cy = c * mid[0] - s_ * mid[1], s_ * mid[0] + c * mid[1]
+    # coverage: pixels per floor area are not uniform, so compare the fitted size with the true size
+    fit = float(min(1.0, (hi[0] - lo[0]) * (hi[1] - lo[1]) / (2 * half) ** 2))
+    return PadPose(float(cx), float(cy), float(a), cam_name, int(down.sum()), fit)
+
+
+def see_pad_pose(color, cams=FAR_CAMS):
+    """The pad's pose from the camera that sees the most of it unclipped (or None)."""
+    best = None
+    for cam in cams:
+        pp = pad_pose(cam, color)
+        if pp is not None and (best is None or pp.pixels > best.pixels):
+            best = pp
+    return best
+
+
 def see_pad(color, cams=FAR_CAMS):
     """Best pad estimate over several cameras: the unclipped view with the most pad pixels
     (more pixels = closer and less occluded), else the largest clipped one."""

@@ -109,7 +109,10 @@ def make_one(job):
                                 act=d.act, time=d.time, warm=d.qacc_warmstart, cur=np.array(core.current),
                                 mocap=d.mocap_pos.copy(), box=tr[:2], psi=st.psi,
                                 prior_phi=prior.get("phi_box", np.nan), prior_bearing=prior_bear, prior_range=prior.get("range", np.nan))
-            rec.update(odo_yaw_deg=round(math.degrees(st._odo_yaw), 1))
+            rec.update(odo_yaw_deg=round(math.degrees(st._odo_yaw), 1), home=prior.get("home") if prior else None)
+            qc = d.qpos[gt.CUBE_J + 3:gt.CUBE_J + 7]
+            yc = math.atan2(2 * (qc[0] * qc[3] + qc[1] * qc[2]), 1 - 2 * (qc[2] ** 2 + qc[3] ** 2))
+            rec["face_deg"] = round((math.degrees(yc - yaw_r) + 45) % 90 - 45, 1)   # stick's face angle to the robot (truth)
             rec.update(ok=True, box_x=float(tr[0]), box_y=float(tr[1]), psi=float(st.psi),
                        prior_phi_deg=None if not prior else round(math.degrees(prior["phi_box"]), 1),
                        prior_range=None if not prior else round(prior["range"], 2),
