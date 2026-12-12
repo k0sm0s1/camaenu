@@ -25,6 +25,10 @@ Action       Box(6) in [-1, 1]: offsets from the CMA-tuned settings, scaled by A
 Reward       Terminal only (gamma = 1): lift_cm / 10 clipped to [0, 1.2] if the box ends upright
              (cos tilt >= 0.70), +0.5 if the outcome label is 'lifted', -0.5 if 'toppled'.
              It counts height while upright, never contact (the README's reward-hacking lesson).
+             With GRAB_CARRY=1 (v3), every lifted box is then carried blind (carry_shake.py: a
+             slow 60-180 deg turn, a 1-2 m drive, a second turn, a stop) and the reward gets
+             +CARRY_BONUS if it is still held, -CARRY_PENALTY if it fell out. A grab that lifts
+             high but slips in the carry is worth less than one that lifts a little less and holds.
 
 The rollout uses module-global MuJoCo state, so there can be only one live GrabEnv per process:
 vectorise with SubprocVecEnv (start_method="spawn"), not DummyVecEnv with more than one env.
@@ -76,6 +80,11 @@ def action_to_override(action, phase, base=None):
     return ov
 
 
+CARRY = os.environ.get("GRAB_CARRY", "0") != "0"
+CARRY_BONUS = float(os.environ.get("GRAB_CARRY_BONUS", "1.0"))
+CARRY_PENALTY = float(os.environ.get("GRAB_CARRY_PENALTY", "1.0"))
+
+
 def reward_from_log(log):
     """Terminal reward from a rollout log (ground truth; training only)."""
     r = float(np.clip(log["final_lift_cm"] / 10.0, 0.0, 1.2)) if log["final_up"] >= rollout.UPRIGHT_MIN else 0.0
@@ -83,6 +92,8 @@ def reward_from_log(log):
         r += 0.5
     elif log["label"] == "toppled":
         r -= 0.5
+    if "carry_held" in log and log["label"] == "lifted":
+        r += CARRY_BONUS if log["carry_held"] else -CARRY_PENALTY
     return r
 
 
@@ -163,6 +174,10 @@ class GrabEnv(gym.Env):
             self._phase, obs, priv = self._gen.send(ov)
         except StopIteration as stop:
             log = stop.value
+            if CARRY and log["label"] == "lifted":
+                import carry_shake
+                _, cinfo = carry_shake.shake(rollout.LAST_WRAP, self.np_random)
+                log.update(cinfo)
             self._gen = None
             if GrabEnv._live is self:
                 GrabEnv._live = None

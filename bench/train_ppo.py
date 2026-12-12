@@ -79,7 +79,7 @@ def main():
     ckdir = os.path.join(out, "checkpoints")
     os.makedirs(ckdir, exist_ok=True)
 
-    config = dict(vars(args), n_train_starts=len(starts), tiers=list(tiers), gamma=1.0, gae_lambda=0.95,
+    config = dict(vars(args), grab_carry=grab_env.CARRY, carry_bonus=grab_env.CARRY_BONUS, carry_penalty=grab_env.CARRY_PENALTY, n_train_starts=len(starts), tiers=list(tiers), gamma=1.0, gae_lambda=0.95,
                   clip_range=0.2, net_arch=dict(pi=[64, 64], vf=[64, 64]), actor_dim=grab_env.ACTOR_DIM,
                   obs_dim=grab_env.OBS_DIM, action_scale=grab_env.ACTION_SCALE, base="CMA_TUNED",
                   mujoco=mujoco.__version__, torch=torch.__version__, git_commit=_git_commit(),
@@ -118,7 +118,7 @@ def main():
             self.w = csv.writer(self.f)
             if new:
                 self.w.writerow(["decisions", "episodes", "wall_s", "mean_reward", "train_success",
-                                 "mean_lift_cm"] + list(grab_env.rollout.LABELS))
+                                 "mean_lift_cm"] + list(grab_env.rollout.LABELS) + ["carry_held"])
 
         def _on_step(self):
             for info in self.locals["infos"]:
@@ -139,10 +139,13 @@ def main():
             self.w.writerow([self.num_timesteps, len(logs), round(time.time() - self.t0),
                              round(float(np.mean(rew)), 4), round(succ, 4),
                              round(float(np.mean([lg["final_lift_cm"] for lg in logs])), 2)]
-                            + [lab.get(k, 0) for k in grab_env.rollout.LABELS])
+                            + [lab.get(k, 0) for k in grab_env.rollout.LABELS]
+                            + [sum(lg.get("carry_held", False) for lg in logs)])
             self.f.flush()
+            carry = (f"  held after carry {100 * sum(lg.get('carry_held', False) for lg in logs) / len(logs):4.0f}%"
+                     if grab_env.CARRY else "")
             print(f"decisions {self.num_timesteps:6d}  episodes {len(logs):3d}  reward {np.mean(rew):+.3f}  "
-                  f"train success {100 * succ:4.0f}%  toppled {lab.get('toppled', 0):2d}  "
+                  f"train success {100 * succ:4.0f}%  toppled {lab.get('toppled', 0):2d}{carry}  "
                   f"wall {time.time() - self.t0:5.0f}s", flush=True)
             self.eps = []
 
