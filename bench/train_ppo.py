@@ -124,6 +124,11 @@ def main():
             for info in self.locals["infos"]:
                 if "log" in info:
                     self.eps.append((info["episode"]["r"] if "episode" in info else 0.0, info["log"]))
+                    self.n_eps = getattr(self, "n_eps", 0) + 1
+                    if self.n_eps % 25 == 0:      # heartbeat between the (slow) per-update lines
+                        mins = (time.time() - self.t0) / 60
+                        print(f"  ... {self.n_eps} grabs so far, {self.num_timesteps} decisions, "
+                              f"{mins:.1f} min ({self.n_eps / max(mins, 1e-6):.1f} grabs/min)", flush=True)
             if self.num_timesteps >= self.next_ck:
                 self.model.save(os.path.join(ckdir, f"ppo_{self.next_ck}"))
                 self.next_ck += args.ckpt_every
