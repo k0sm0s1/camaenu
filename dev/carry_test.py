@@ -41,7 +41,7 @@ def one(job):
     pp = "prior_bearing" in S.files
     rollout.restore(path)
     box0 = d.xpos[gt.CUBE][:2].copy()
-    log, _ = rollout.run(path, rollout.Scripted(rollout.CMA_TUNED, "cma"), camera_verify=False, early_stop=False)
+    log, _ = rollout.run(path, _grab_controller(), camera_verify=False, early_stop=False)
     row = dict(start=name, grab=log["label"])
     if not log["success"]:
         row.update(result="grab_failed")
@@ -124,6 +124,19 @@ def place_shift():
     return place_sequence.SHIFT_X, place_sequence.SHIFT_Y
 
 
+_GRAB = {}
+
+
+def _grab_controller():
+    """CARRY_GRAB=cma (default) or ppo:<checkpoint.zip> (the learned grab from v2), same as benchmark.py."""
+    spec = os.environ.get("CARRY_GRAB", "cma")
+    if spec not in _GRAB:
+        sys.path.insert(0, os.path.join(HERE, "..", "bench"))
+        import benchmark
+        _GRAB[spec] = benchmark.make_controller(spec)
+    return _GRAB[spec]
+
+
 def core_current():
     import quadruped_grasp_core as core
     return core.current
@@ -182,7 +195,7 @@ def main():
             print(json.dumps(row), flush=True)
     lifted = [r for r in rows if r["result"] != "grab_failed"]
     k = lambda f: sum(1 for r in lifted if f(r))
-    print(f"\n{len(rows)} starts, {len(lifted)} lifted by the CMA grab ({time.time() - t0:.0f} s)")
+    print(f"\n{len(rows)} starts, {len(lifted)} lifted by the {os.environ.get('CARRY_GRAB', 'cma')} grab ({time.time() - t0:.0f} s)")
     if lifted:
         print(f"  box still held at the end : {k(lambda r: r['held_at_end'])}/{len(lifted)}")
         print(f"  controller parked         : {k(lambda r: r['result'] == 'parked')}/{len(lifted)}")
@@ -206,7 +219,8 @@ def main():
                       f"sd ({rf[:, 0].std():.1f}, {rf[:, 1].std():.1f}) -> to centre it: PLACE_SHIFT_X="
                       f"{place_shift()[0] + rf[:, 0].mean() / 100:.3f} PLACE_SHIFT_Y={place_shift()[1] + rf[:, 1].mean() / 100:.3f}")
     out = os.path.join(HERE, "..", "bench", "results",
-                       "carry_test.json" if STARTS.endswith("starts") else "carry_test_pp.json")
+                       ("carry_test.json" if STARTS.endswith("starts") else "carry_test_pp.json")
+                       .replace(".json", ".json" if os.environ.get("CARRY_GRAB", "cma") == "cma" else "_ppo.json"))
     json.dump(dict(env={k: v for k, v in os.environ.items() if k.startswith("CARRY_")}, rows=rows),
               open(out, "w"), indent=1)
 
