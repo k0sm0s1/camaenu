@@ -221,7 +221,8 @@ def main():
                       f"{place_shift()[0] + rf[:, 0].mean() / 100:.3f} PLACE_SHIFT_Y={place_shift()[1] + rf[:, 1].mean() / 100:.3f}")
     out = os.path.join(HERE, "..", "bench", "results",
                        ("carry_test.json" if STARTS.endswith("starts") else "carry_test_pp.json")
-                       .replace(".json", ".json" if os.environ.get("CARRY_GRAB", "cma") == "cma" else "_ppo.json"))
+                       .replace(".json", ".json" if os.environ.get("CARRY_GRAB", "cma") == "cma" else "_ppo.json")
+                       .replace(".json", ".json" if split == "train" else f"_{split}.json"))
     json.dump(dict(env={k: v for k, v in os.environ.items() if k.startswith("CARRY_")}, rows=rows),
               open(out, "w"), indent=1)
 
