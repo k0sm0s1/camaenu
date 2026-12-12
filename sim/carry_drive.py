@@ -54,12 +54,15 @@ BOX_LOST_T = 1.5                # s without the red box in the chest/tip cameras
 
 
 class CarryToPad:
-    def __init__(self, wrap, color="blue", verbose=False, prior=None):
+    def __init__(self, wrap, color="blue", verbose=False, prior=None, aim=None):
         """prior: optional (bearing_rad, range_m) of the pad from the nose, from the look-around made
         before the grab. It sets which way to search (the short way round), and if the pad is
         already about straight ahead (where carrying hides it), the robot drives at it straight away."""
         self.wrap, self.color, self.verbose = wrap, color, verbose
         self.prior = prior
+        # where to bring the pad centre in the torso frame: under the held box (default), or offset so
+        # that the box lands on the pad centre after it is put down (place_sequence.AIM)
+        self.tx, self.ty = (HOLD_X, HOLD_Y) if aim is None else aim
         self.state, self.reason = "idle", ""
         self.t = self.state_t = 0.0
         self._tick = 0
@@ -132,7 +135,7 @@ class CarryToPad:
         if self.state == "search":
             self.spin = SPIN * self.side
             if p is not None:
-                self.side = 1.0 if math.atan2(p.y - HOLD_Y, p.x) >= 0 else -1.0
+                self.side = 1.0 if math.atan2(p.y - self.ty, p.x) >= 0 else -1.0
                 return self._go("sight", f"pad seen at x={p.x:.2f} y={p.y:+.2f} ({p.cam})")
             if self.state_t > SEARCH_TIMEOUT:
                 return self.fail("pad not found after a full turn")
@@ -142,7 +145,7 @@ class CarryToPad:
             if self._near_view():
                 return self._go("approach", "close enough for the head cameras")
             if p is not None:
-                err = math.atan2(p.y - HOLD_Y, p.x)
+                err = math.atan2(p.y - self.ty, p.x)
                 self.side = 1.0 if err >= 0 else -1.0
                 self.spin = SPIN * self.side
                 return
@@ -152,7 +155,7 @@ class CarryToPad:
             if self.last_clean is None:
                 return self._go("search", "lost the pad before a clean view")
             x, y = self.last_clean
-            remaining = math.atan2(y - HOLD_Y, x)
+            remaining = math.atan2(y - self.ty, x)
             self._timer = abs(remaining) / YAW_RATE
             self.side = 1.0 if remaining >= 0 else -1.0
             self._range = math.hypot(x, y)
@@ -170,7 +173,7 @@ class CarryToPad:
             if self._near_view():
                 return self._go("approach", f"head cameras see the pad at x={p.x:.2f} y={p.y:+.2f}")
             if p is not None and not p.clipped and p.cam not in HEAD_CAMS:
-                err = math.atan2(p.y - HOLD_Y, p.x)
+                err = math.atan2(p.y - self.ty, p.x)
                 if abs(err) > REAIM:
                     return self._go("sight", f"pad in view {math.degrees(err):+.0f} deg off the nose: re-aiming")
             if self.state_t >= self._timer:
@@ -183,7 +186,7 @@ class CarryToPad:
                 if self.seen_age > LOST_PAD_T:
                     return self._go("search", "pad lost on the approach")
                 return                                    # stand still and look again
-            err = math.atan2(p.y - HOLD_Y, p.x)
+            err = math.atan2(p.y - self.ty, p.x)
             to_go = p.x - CHECK_X
             if self.state == "approach":
                 if abs(err) > 0.30:
@@ -195,7 +198,7 @@ class CarryToPad:
                     return self._go("check", f"at the checkpoint: pad x={p.x:.3f} y={p.y:+.3f}")
                 return
             # check: square up at the checkpoint, then creep the last stretch blind
-            dy = p.y - HOLD_Y
+            dy = p.y - self.ty
             if abs(dy) > CHECK_TOL_Y:
                 self.spin = float(np.clip(2.5 * math.atan2(dy, p.x), -SPIN, SPIN))
                 if abs(self.spin) < 0.08:
@@ -209,9 +212,9 @@ class CarryToPad:
             else:
                 self._ok += 1
                 if self._ok >= 3:
-                    self._timer = (p.x - HOLD_X) / (SPEED_PER_UNIT * V_CREEP)
+                    self._timer = (p.x - self.tx) / (SPEED_PER_UNIT * V_CREEP)
                     return self._go("creep", f"squared up (pad x={p.x:.3f} y={p.y:+.3f}); creeping "
-                                             f"{100 * (p.x - HOLD_X):.0f} cm by time")
+                                             f"{100 * (p.x - self.tx):.0f} cm by time")
             return
 
         if self.state == "creep":

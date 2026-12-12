@@ -79,7 +79,11 @@ def one(job):
 
 def _drive(row, m, d, gt, carry_drive, wrap, pad_b, prior, t_wall):
     import mujoco
-    ctl = carry_drive.CarryToPad(wrap, prior=prior)
+    aim = None
+    if os.environ.get("CARRY_PLACE", "0") != "0":
+        import place_sequence
+        aim = place_sequence.aim()
+    ctl = carry_drive.CarryToPad(wrap, prior=prior, aim=aim)
     ctl.start()
     dt = m.opt.timestep
     n, drop_t, min_lift = 0, None, 99.0
@@ -103,7 +107,53 @@ def _drive(row, m, d, gt, carry_drive, wrap, pad_b, prior, t_wall):
                drop_t=drop_t, min_lift_cm=round(min_lift, 1), box_over_pad=over,
                off_cm=round(float(np.linalg.norm(off)) * 100, 1), wall_s=round(time.time() - t_wall, 1),
                camera_said_lost=ctl.state == "failed" and "box" in ctl.reason)
+    if os.environ.get("CARRY_SAVE_PARKED") and ctl.state == "parked" and held:
+        import rollout
+        np.savez(os.path.join(os.environ["CARRY_SAVE_PARKED"], row["start"] + "_parked.npz"),
+                 qpos=d.qpos, qvel=d.qvel, ctrl=d.ctrl, act=d.act, time=d.time, warm=d.qacc_warmstart,
+                 cur=np.array(core_current()), mocap=d.mocap_pos.copy(),
+                 prev=np.array(list(wrap.prev[:3]) + list(wrap.prev[3]) + [wrap.prev[4]]),
+                 guess=np.array([wrap.leg_guess[l] for l in sorted(wrap.leg_guess)]))
+    if os.environ.get("CARRY_PLACE", "0") != "0" and ctl.state == "parked" and held:
+        row.update(_place(m, d, gt, wrap, pad_b))
     return row
+
+
+def core_current():
+    import quadruped_grasp_core as core
+    return core.current
+
+
+def _place(m, d, gt, wrap, pad_b):
+    """Put the box down (sim/place_sequence.py) and score it with ground truth."""
+    import mujoco
+    import place_sequence
+    pl = place_sequence.PlaceBox(wrap)
+    pl.start()
+    dt = m.opt.timestep
+    while pl.active:
+        pl.step(dt); mujoco.mj_step(m, d)
+    for _ in range(1000):                                 # 2 s standing still
+        mujoco.mj_step(m, d)
+    z = d.xpos[gt.CUBE][2]; R = d.xmat[gt.CUBE].reshape(3, 3)
+    off = d.xpos[gt.CUBE][:2] - pad_b[:2]
+    half = np.array([0.0175, 0.0175, 0.10])               # test_cube_geom half sizes (a 3.5 x 3.5 x 20 cm stick)
+    low = min((d.xpos[gt.CUBE] + R @ (half * np.array([sx, sy, sz])))[2]
+              for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1))
+    on_floor = low < 0.005                                 # resting on the floor (standing or lying), not held up
+    upright = R[2, 2] > 0.95
+    # the box's footprint corners (half 0.1 m), to tell "centre inside" from "wholly inside"
+    corners = [(d.xpos[gt.CUBE] + R @ (half * np.array([sx, sy, sz])))[:2]
+               for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+    whole = all(abs(c[0] - pad_b[0]) <= 0.125 and abs(c[1] - pad_b[1]) <= 0.125 for c in corners)
+    inside = bool(on_floor and abs(off[0]) <= 0.125 and abs(off[1]) <= 0.125)
+    gap = float(np.linalg.norm(d.xpos[gt.CUBE][:2] - d.xpos[__import__("quadruped_grasp_core").torso_body][:2]))
+    label = ("placed_in_B" if inside else "placed_outside") if on_floor else "not_released"
+    if on_floor and not upright:
+        label += "_tilted"
+    return dict(place=label, placed_in_B=inside, place_upright=bool(upright), place_whole_inside=bool(whole),
+                place_off_cm=round(float(np.linalg.norm(off)) * 100, 1), place_z_cm=round((z - CUBE0) * 100, 1),
+                robot_to_box_m=round(gap, 2))
 
 
 def main():
@@ -130,6 +180,14 @@ def main():
         if offs:
             print(f"  parked: box-to-pad-centre median {np.median(offs):.1f} cm, max {max(offs):.1f} cm")
         print(f"  failures: {[ (r['start'], r['why']) for r in lifted if r['result'] != 'parked']}")
+        placed = [r for r in lifted if "place" in r]
+        if placed:
+            print(f"  put down attempted        : {len(placed)}")
+            print(f"  box inside B, on the floor: {k(lambda r: r.get('placed_in_B'))}/{len(placed)}"
+                  f"  (upright {k(lambda r: r.get('placed_in_B') and r.get('place_upright'))}, wholly inside "
+                  f"{k(lambda r: r.get('placed_in_B') and r.get('place_whole_inside'))})")
+            print(f"  outcomes: {[(r['start'], r['place'], r['place_off_cm']) for r in placed]}")
+            print(f"  PICK-AND-PLACE success    : {k(lambda r: r.get('placed_in_B'))}/{len(rows)} starts")
     out = os.path.join(HERE, "..", "bench", "results",
                        "carry_test.json" if STARTS.endswith("starts") else "carry_test_pp.json")
     json.dump(dict(env={k: v for k, v in os.environ.items() if k.startswith("CARRY_")}, rows=rows),
