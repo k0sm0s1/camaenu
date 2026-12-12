@@ -32,6 +32,7 @@ measure without joint sensors, so tip_cam is used for IMAGE-SPACE cues only
 never for metric geometry.
 """
 import math
+import sys
 from dataclasses import dataclass
 from typing import Optional
 
@@ -79,19 +80,43 @@ def renderer_ok():
     return _get_renderer() is not None
 
 
+_WARMED = False
+
+
+def _first_render_lock():
+    """On macOS the first OpenGL frame in a process compiles GPU shaders through a cache shared by
+    every command-line process. Several training workers doing that at the same moment deadlocked
+    there (all at 0% CPU, one stuck in the Metal shader cache). So the first frame of each process
+    is rendered while holding a file lock: one process at a time, a second or so each."""
+    import fcntl
+    import tempfile
+    f = open(os.path.join(tempfile.gettempdir(), "camaenu_first_render.lock"), "w")
+    fcntl.flock(f, fcntl.LOCK_EX)
+    return f
+
+
 def render(cam_name):
+    global _WARMED
     r = _get_renderer()
     if r is None:
         return None
+    lock = None
     try:
+        if not _WARMED and sys.platform == "darwin":
+            lock = _first_render_lock()
         r.update_scene(data, camera=cam_name)
         # shadows/reflections don't help find a red box and cost ~6x render time
         r.scene.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = False
         r.scene.flags[mujoco.mjtRndFlag.mjRND_REFLECTION] = False
-        return r.render()
+        img = r.render()
+        _WARMED = True
+        return img
     except Exception as e:
         print(f"[VISION] render of {cam_name} failed ({e!r})")
         return None
+    finally:
+        if lock is not None:
+            lock.close()
 
 
 # ---- colour segmentation --------------------------------------------------
