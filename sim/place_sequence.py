@@ -35,11 +35,12 @@ TD_DOWN = _E("TD_DOWN", 0.12)      # m: trunk tip all the way down (actuator max
 NK_UP = _E("NK_UP", 0.0)           # deg: neck raised to lift the open coil off the box before backing away
 
 # Putting the box down moves it in the robot's frame: the coil swings it back and left as the legs
-# crouch, and the 20 cm stick (held ~28 deg off vertical) then falls over the same way. Measured
-# (ground truth, dev only) on 2 put-downs: (-9.2, +11.4) and (-14.9, +7.1) cm. The carry therefore
-# parks with the pad centre at the held box + this shift, so the box comes to rest on the centre.
-SHIFT_X = _E("SHIFT_X", -0.12)
-SHIFT_Y = _E("SHIFT_Y", 0.09)
+# crouch, and the 20 cm stick (held ~28 deg off vertical) then falls over the same way. The carry
+# therefore parks with the pad centre at the held box + this shift, so the box comes to rest on the
+# centre. Calibrated with ground truth (dev only) on the 40 pick-and-place TRAIN starts: the first
+# guess (-0.12, +0.09) left the box at (-3.9, -5.1) cm from the centre (sd 2.9, 3.2 cm, 23 put-downs).
+SHIFT_X = _E("SHIFT_X", -0.159)
+SHIFT_Y = _E("SHIFT_Y", 0.039)
 
 
 def aim():
