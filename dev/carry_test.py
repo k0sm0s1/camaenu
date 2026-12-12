@@ -82,6 +82,7 @@ def _drive(row, m, d, gt, carry_drive, wrap, pad_b, prior, t_wall):
     aim = None
     if os.environ.get("CARRY_PLACE", "0") != "0":
         import place_sequence
+        place_sequence.use_grab(os.environ.get("CARRY_GRAB", "cma"))
         aim = place_sequence.aim()
     ctl = carry_drive.CarryToPad(wrap, prior=prior, aim=aim)
     ctl.start()
@@ -121,7 +122,7 @@ def _drive(row, m, d, gt, carry_drive, wrap, pad_b, prior, t_wall):
 
 def place_shift():
     import place_sequence
-    return place_sequence.SHIFT_X, place_sequence.SHIFT_Y
+    return place_sequence.use_grab(os.environ.get("CARRY_GRAB", "cma"))
 
 
 _GRAB = {}
