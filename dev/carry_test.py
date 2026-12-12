@@ -119,6 +119,11 @@ def _drive(row, m, d, gt, carry_drive, wrap, pad_b, prior, t_wall):
     return row
 
 
+def place_shift():
+    import place_sequence
+    return place_sequence.SHIFT_X, place_sequence.SHIFT_Y
+
+
 def core_current():
     import quadruped_grasp_core as core
     return core.current
@@ -128,6 +133,9 @@ def _place(m, d, gt, wrap, pad_b):
     """Put the box down (sim/place_sequence.py) and score it with ground truth."""
     import mujoco
     import place_sequence
+    import quadruped_grasp_core as core
+    R0 = d.xmat[core.torso_body].reshape(3, 3)
+    yaw0 = math.atan2(R0[1, 0], R0[0, 0])
     pl = place_sequence.PlaceBox(wrap)
     pl.start()
     dt = m.opt.timestep
@@ -151,7 +159,11 @@ def _place(m, d, gt, wrap, pad_b):
     label = ("placed_in_B" if inside else "placed_outside") if on_floor else "not_released"
     if on_floor and not upright:
         label += "_tilted"
-    return dict(place=label, placed_in_B=inside, place_upright=bool(upright), place_whole_inside=bool(whole),
+    # where the box came to rest relative to the pad centre, in the robot's frame at the put-down:
+    # the mean of this over many runs is the correction to place_sequence.SHIFT_X/SHIFT_Y
+    c, s_ = math.cos(-yaw0), math.sin(-yaw0)
+    off_rf = (c * off[0] - s_ * off[1], s_ * off[0] + c * off[1])
+    return dict(place_off_rf_cm=[round(float(v) * 100, 1) for v in off_rf], place=label, placed_in_B=inside, place_upright=bool(upright), place_whole_inside=bool(whole),
                 place_off_cm=round(float(np.linalg.norm(off)) * 100, 1), place_z_cm=round((z - CUBE0) * 100, 1),
                 robot_to_box_m=round(gap, 2))
 
@@ -188,6 +200,11 @@ def main():
                   f"{k(lambda r: r.get('placed_in_B') and r.get('place_whole_inside'))})")
             print(f"  outcomes: {[(r['start'], r['place'], r['place_off_cm']) for r in placed]}")
             print(f"  PICK-AND-PLACE success    : {k(lambda r: r.get('placed_in_B'))}/{len(rows)} starts")
+            rf = np.array([r["place_off_rf_cm"] for r in placed if "place_off_rf_cm" in r])
+            if len(rf):
+                print(f"  rest point vs pad centre, robot frame: mean ({rf[:, 0].mean():+.1f}, {rf[:, 1].mean():+.1f}) cm, "
+                      f"sd ({rf[:, 0].std():.1f}, {rf[:, 1].std():.1f}) -> to centre it: PLACE_SHIFT_X="
+                      f"{place_shift()[0] + rf[:, 0].mean() / 100:.3f} PLACE_SHIFT_Y={place_shift()[1] + rf[:, 1].mean() / 100:.3f}")
     out = os.path.join(HERE, "..", "bench", "results",
                        "carry_test.json" if STARTS.endswith("starts") else "carry_test_pp.json")
     json.dump(dict(env={k: v for k, v in os.environ.items() if k.startswith("CARRY_")}, rows=rows),
