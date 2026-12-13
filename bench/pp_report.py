@@ -33,6 +33,14 @@ def pct(k, n):
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--add", action="append", default=[], metavar="NAME=FILE",
+                    help="another column, e.g. 'Carry-trained RL=carry_test_pp_ppo_carry3_76000_test.json'")
+    args = ap.parse_args()
+    for a in args.add:
+        k, v = a.split("=", 1)
+        FILES[k] = v
     runs = {}
     for name, f in FILES.items():
         path = os.path.join(RES, f)
@@ -53,11 +61,11 @@ def main():
         if ss:
             lines.append(f"| full task, {tier} only | " + " | ".join(
                 pct(sum(STAGES[2][1](runs[n][s]) for s in ss), len(ss)) for n in names) + " |")
-    if len(names) == 2:
-        a, b = names
+    import itertools
+    for a, b in itertools.combinations(names, 2):
         only_a = sum(STAGES[2][1](runs[a][s]) and not STAGES[2][1](runs[b][s]) for s in starts)
         only_b = sum(STAGES[2][1](runs[b][s]) and not STAGES[2][1](runs[a][s]) for s in starts)
-        lines += ["", f"Paired on the full task: only {a} succeeds on {only_a} starts, only {b} on {only_b}; "
+        lines += [f"Paired on the full task: only {a} succeeds on {only_a} starts, only {b} on {only_b}; "
                       f"exact McNemar p = {mcnemar_exact(only_a, only_b):.3g}."]
     for n in names:
         offs = sorted(runs[n][s]["place_off_cm"] for s in starts if runs[n][s].get("placed_in_B"))

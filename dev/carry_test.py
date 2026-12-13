@@ -11,6 +11,7 @@ import glob
 import json
 import math
 import os
+import re
 import sys
 import time
 import multiprocessing as mp
@@ -128,6 +129,18 @@ def place_shift():
 _GRAB = {}
 
 
+def _grab_tag():
+    """Results-file tag for the grab: '' for CMA, '_ppo' for the v2 policy (runs/first/ppo_50000),
+    '_ppo_<run>_<step>' for any other checkpoint, so runs never overwrite each other."""
+    spec = os.environ.get("CARRY_GRAB", "cma")
+    if spec == "cma":
+        return ""
+    m = re.search(r"runs/([^/]+)/checkpoints/ppo_(\d+)", spec)
+    if not m or (m.group(1), m.group(2)) == ("first", "50000"):
+        return "_ppo"
+    return f"_ppo_{m.group(1)}_{m.group(2)}"
+
+
 def _grab_controller():
     """CARRY_GRAB=cma (default) or ppo:<checkpoint.zip> (the learned grab from v2), same as benchmark.py."""
     spec = os.environ.get("CARRY_GRAB", "cma")
@@ -221,7 +234,7 @@ def main():
                       f"{place_shift()[0] + rf[:, 0].mean() / 100:.3f} PLACE_SHIFT_Y={place_shift()[1] + rf[:, 1].mean() / 100:.3f}")
     out = os.path.join(HERE, "..", "bench", "results",
                        ("carry_test.json" if STARTS.endswith("starts") else "carry_test_pp.json")
-                       .replace(".json", ".json" if os.environ.get("CARRY_GRAB", "cma") == "cma" else "_ppo.json")
+                       .replace(".json", _grab_tag() + ".json")
                        .replace(".json", ".json" if split == "train" else f"_{split}.json"))
     json.dump(dict(env={k: v for k, v in os.environ.items() if k.startswith("CARRY_")}, rows=rows),
               open(out, "w"), indent=1)
