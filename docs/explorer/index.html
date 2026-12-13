@@ -339,10 +339,10 @@ footer{padding:28px max(5vw,16px);font-size:14px;color:var(--ink2);text-align:ce
 <div class="scroll"><table class="ftab stack"><thead><tr><td>File</td><td>What it is</td></tr></thead><tbody id="ftab"></tbody></table></div>
 <div class="cmds" id="cmds"></div>
 </div></section>
-<footer>Every number on this page is read from <code>bench/results/</code> in the repository (embedded as <code>data.json</code>). Simulation only: MuJoCo 4.1.0, results from one Mac unless noted.</footer>
+<footer>Every number on this page is read from <code>bench/results/</code> in the repository (copied into <code>data.json</code> and <code>data.js</code> beside this page). Simulation only: MuJoCo 4.1.0, results from one Mac unless noted.</footer>
 
 <div class="tip" id="tip"></div>
-
+<script src="data.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -521,7 +521,7 @@ $('#chap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 
 /* ---------- data-driven sections ---------- */
 const G=[{k:'cma',n:'CMA',c:'var(--s1)'},{k:'v2',n:'v2 RL',c:'var(--s2)'},{k:'carry',n:'Carry-trained RL',c:'var(--s3)'}];
-fetch('data.json').then(r=>r.json()).then(D=>{try{init(D)}catch(err){console.error(err)}}).catch(err=>console.error(err));
+if(window.CAMAENU_DATA){try{init(window.CAMAENU_DATA)}catch(err){console.error(err)}}else fetch('data.json').then(r=>r.json()).then(D=>{try{init(D)}catch(err){console.error(err)}}).catch(err=>console.error(err));
 
 function init(D){
  const PP=D.pp;
