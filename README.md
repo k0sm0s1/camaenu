@@ -1,6 +1,6 @@
 # camaenu
 
-An elephant on wheels that finds a red box and lifts it with its trunk, using **cameras and nothing else**.
+An elephant on wheels that finds a red box, lifts it with its trunk, carries it to a marked spot and puts it down there, using **cameras and nothing else**. On 120 held-out test runs it completes the whole pick-and-place 117 times (98%); see [v3](#v3-pick-and-place).
 
 ![The box held in the trunk's coil](docs/images/screenshots/box_held_in_the_coil.jpg)
 
@@ -375,25 +375,27 @@ v2 measured one thing: does the box come off the floor. v3 asks the robot to do 
 
 ### Headline
 
-Scored once on 120 held-out test starts, the full task from start to finish:
+Scored once on 120 held-out test starts, the full task from start to finish, with three grabs:
 
-| Stage (out of 120) | CMA grab | RL grab (`ppo_50000` from v2) |
-|---|---|---|
-| Lifted the box | 104 (87%, 79–92%) | 112 (93%, 87–97%) |
-| Carried it to B without dropping it | 101 (84%, 77–90%) | 98 (82%, 74–88%) |
-| **Put it down inside B (the task)** | **101 (84%, 77–90%)** | **98 (82%, 74–88%)** |
-| ...lying wholly inside B | 59 (49%) | 47 (39%) |
+| Stage (out of 120) | CMA grab | RL grab from v2 (`ppo_50000`) | **RL grab trained for the carry** |
+|---|---|---|---|
+| Lifted the box | 104 (87%, 79–92%) | 112 (93%, 87–97%) | **118 (98%, 94–100%)** |
+| Carried it to B without dropping it | 101 (84%, 77–90%) | 98 (82%, 74–88%) | **118 (98%, 94–100%)** |
+| **Put it down inside B (the task)** | **101 (84%, 77–90%)** | **98 (82%, 74–88%)** | **117 (98%, 93–99%)** |
+| ...lying wholly inside B | 59 (49%) | 47 (39%) | 73 (61%) |
 
-Every box that reached B was put down inside it: 101 of 101 and 98 of 98. The box lands lying down; the zone counts it if its centre is inside, as agreed for this version. It lands a median 3.7 cm (CMA) and 4.7 cm (RL) from B's centre, at most 12.6 cm. A whole run takes about a minute of simulated time. The drive after the grab took 25–73 s, median 47 s.
+On the same starts the carry-trained grab completes 17 that CMA does not, and CMA 1 that it does not (exact McNemar p = 0.00015); against the v2 RL grab it is 20 to 1 (p = 0.00002). Its three failures: two sticks toppled in the grab and one put-down landed 16 cm from B's centre, just outside. It did not drop a box in the carry.
 
-**The RL grab does not help on this task.** It lifts 8 more boxes than CMA but drops 11 of them while driving, against CMA's 3. On the same starts, CMA completes 16 that RL does not and RL completes 13 that CMA does not (exact McNemar p = 0.71). The policy was trained to lift as high as possible by the end of the grab, and nothing in its reward asks the box to stay put while the robot turns and drives. CMA's drops all came within 4 s of setting off. RL's mostly came 8–35 s in, during the turns.
+Every box that reached B was put down inside it with CMA and the v2 grab (101 of 101, 98 of 98), and 117 of 118 with the carry-trained grab. The box lands lying down; the zone counts it if its centre is inside, as agreed for this version. It lands a median 3.7–4.7 cm from B's centre. A whole run takes about a minute of simulated time; the drive after the grab took 25–88 s, median 47 s.
+
+**The v2 RL grab did not help on this task, until it was trained for it.** It lifts 8 more boxes than CMA but dropped 11 of them while driving, against CMA's 3: it was trained to lift as high as possible by the end of the grab, and nothing in its reward asked the box to stay put while the robot turns and drives. Training it on for 30,000 more decisions with a carry in the reward fixed that (see [Training the grab for the carry](#training-the-grab-for-the-carry)).
 
 ### How it works
 
 1. **Find the box.** As before: search, approach, park.
 2. **Look around first.** When the robot first sees the box, about 1 m away, it spins one full turn with the trunk empty (about 19 s) and notes where B is relative to the box. Turning while carrying has to be slow (a turn faster than about 5°/s swings the box out of the coil), so knowing the short way round matters. With the box in the trunk, the cameras only see the floor out to about 2.6 m, so a zone 3 m away can be invisible from where the robot picks up.
 3. **Go back to where it spun from.** See below. This turned out to matter for the grab.
-4. **Grab.** The same grab as v2, CMA or RL.
+4. **Grab.** The v2 grab: CMA settings, optionally corrected at five moments by an RL policy (the carry-trained one does best).
 5. **Carry.** Turn toward B the short way, by time, then drive straight at it without looking. As soon as a camera sees B the robot steers on it, and in the last metre the head cameras square it up. The final 30 cm is driven by time, because the cameras lose B under the trunk.
 6. **Put it down.** Crouch and lower the trunk tip below the grab pose, release the cables slowly, raise the neck so the open coil clears the box, back away, stand.
 
@@ -402,16 +404,29 @@ Every box that reached B was put down inside it: 101 of 101 and 98 of 98. The bo
 - **Keeping track of B's direction.** The look-around measures B's direction relative to the box exactly: it was within 2° of ground truth in the cloud check. But by the time of the grab the robot has driven up and turned, and the box's bearing alone said little about how far it had turned (up to 51° off). The robot now counts its own turns from its wheel commands (0.81° per unit of right-minus-left command per second when turning on the spot, 0.18° when driving) and takes its position from where the camera sees the box. On test starts B's direction at the grab was off by a median of 5° and at most 30°. The carry corrects the rest by camera.
 - **The spin cost grabs.** On the same 40 train starts, the CMA grab lifted 36 boxes without a look-around and 27 with it. The robot cannot turn on the spot: a slow turn pivots about a point near its inner wheels, about 30 cm to the side, so a full turn slides it 10–30 cm. It then met the stick from a different side, at a face angle the grab was never tuned for. Fix: before spinning, the robot notes yellow zone A's position and edge angle in its cameras. Afterwards zone A says how far it has turned (accurate to about 0.5°) and moved (about 2 mm). The robot then drives back with one turn / straight / turn move, planned with a measured model of the pivot. Repeating the move did not get closer than about 5 cm, so it moves once. With this, CMA lifted 30 of the 40. The remaining gap is not fully explained: two starts returned to within 0.6 cm of the spot and still toppled.
 - **Putting down moves the box.** Lowering swings the stick back and to the left in the coil, and the stick, held about 28° off vertical, then falls over. The robot parks with B's centre offset from the held box so that the box comes to rest on the centre. The offset differs per grab because the two hold the box differently: CMA (−15.9, +3.9) cm, RL (−12.7, +8.8) cm. It was set on the 40 train starts. Without it the first put-downs landed up to 16 cm off, outside B.
+- **The training run froze on macOS.** Six training workers compiled GPU shaders for their first camera frame at the same moment and deadlocked in the macOS Metal shader cache (every process at 0% CPU; `sample` showed one stuck opening the cache). Clearing the cache fixed it, and each process's first frame is now rendered under a file lock.
 - **A second marker.** `vision.pad_pose` measures a flat square's position and rotation from one image, by projecting its pixels onto the floor and fitting the smallest box. Checked against ground truth: about 2 mm and 0.5° out to 1.6 m.
+
+### Training the grab for the carry
+
+The v2 policy is trained further with one change to its reward. After every lift, the box is carried blind (`bench/carry_shake.py`): a slow turn of 60–180° at the carry rate, a straight drive of 1–2 m, a second turn of up to 45°, and a stop, about 30 s of simulated time with the trunk holding as it does in the real carry. The reward then gets +1 if the box is still held and −1 if it fell out, on top of the v2 reward for lift height. A grab that lifts high but slips is now worth less than one that lifts a little less and holds.
+
+- **The blind carry predicts the real one.** Before training, CMA and the v2 policy were run on the 40 pick-and-place train starts with both the blind carry and the full camera-guided carry. They agreed on every start for both grabs (held or dropped, 80 of 80).
+- **Training.** 30,000 decisions (about 6,000 grabs, 8.7 hours on a MacBook Pro CPU) from the v2 checkpoint, on the 100 v2 train starts. With exploration noise switched on, the share of training grabs still holding after the carry rose from about 60–65% to 75–83%.
+- **Choosing the checkpoint.** All 16 checkpoints, CMA and the v2 policy did grab plus blind carry on the 60 validation starts. CMA held 49, the v2 policy 50, and every checkpoint from 58,000 decisions on held 57–60. The last full checkpoint, `ppo_80000`, held 60 of 60 and was chosen; many others were within one or two, so on the test starts it should be read as one of a plateau, not a lucky peak.
+- **It lifts and holds.** On test it lifted 118 of 120 and carried all 118. Its lift is as high as the v2 policy's (10–11 cm typical), so it learned a firmer grip rather than a lower one.
+
+The chosen policy is `bench/checkpoints/ppo_carry3_80000.zip`. Its training log is `bench/results/carry3_train_log.csv`, and the validation scores of every checkpoint are in `bench/results/select_carry_starts_val.json`.
 
 ### Limits
 
-- Everything that was tuned (the put-down offsets, the pivot model, the turn-counting gains) was set on train starts and checked once on test. The test result counts the box as placed when its centre is inside B; it does not have to lie wholly inside.
+- Everything that was tuned (the put-down offsets, the pivot model, the turn-counting gains, the checkpoint choice) was set on train or validation starts and checked once on test. The put-down offset for the carry-trained grab was set on its 35 train put-downs.
+- The test counts the box as placed when its centre is inside B; it does not have to lie wholly inside. 73 of 120 lie wholly inside with the carry-trained grab.
 - The box always falls over when put down. A robot that sets it down upright would need a different release.
-- The carry's camera check stopped 3 RL runs early with the box still held: the box went out of the trunk camera's view for more than 1.5 s.
+- One training seed. A second run would show how repeatable the carry training is.
 - One box, one floor, one model, simulation only. Results are from one machine (macOS, Apple silicon, MuJoCo 4.1.0).
 
-Per-run rows: `bench/results/carry_test_pp_test.json` (CMA) and `carry_test_pp_ppo_test.json` (RL); the table: [bench/results/PP_REPORT.md](bench/results/PP_REPORT.md).
+Per-run rows: `bench/results/carry_test_pp_test.json` (CMA), `carry_test_pp_ppo_test.json` (v2 RL) and `carry_test_pp_ppo_carry3_80000_test.json` (carry-trained RL); the table: [bench/results/PP_REPORT.md](bench/results/PP_REPORT.md).
 
 ## Running it
 
@@ -474,10 +489,15 @@ On Linux use `MUJOCO_GL=egl`. The start states are in `bench/starts`; regenerate
 
 ```bash
 PP_OUT=starts_pp_test MUJOCO_GL=cgl python bench/make_pp_starts.py 0 0 60 6     # 120 test starts with zones A and B
-MUJOCO_GL=cgl CARRY_PLACE=1 CARRY_STARTS=starts_pp_test CARRY_SPLIT=test python dev/carry_test.py 120 6
 MUJOCO_GL=cgl CARRY_PLACE=1 CARRY_STARTS=starts_pp_test CARRY_SPLIT=test \
-    CARRY_GRAB=ppo:bench/runs/first/checkpoints/ppo_50000.zip python dev/carry_test.py 120 6
-python bench/pp_report.py                                                        # the table above
+    CARRY_GRAB=ppo:bench/checkpoints/ppo_carry3_80000.zip python dev/carry_test.py 120 6   # the carry-trained grab
+MUJOCO_GL=cgl CARRY_PLACE=1 CARRY_STARTS=starts_pp_test CARRY_SPLIT=test python dev/carry_test.py 120 6   # CMA
+python bench/pp_report.py --add "Carry-trained RL=carry_test_pp_ppo_carry3_80000_test.json"   # the table above
+
+# train the grab for the carry, then choose a checkpoint on validation
+GRAB_CARRY=1 MUJOCO_GL=cgl caffeinate -i python bench/train_ppo.py --run carry --steps 80000 --envs 6 \
+    --resume bench/checkpoints/ppo_first_50000.zip
+MUJOCO_GL=cgl python bench/select_carry.py --controllers "cma,ppo:bench/runs/carry/checkpoints/*.zip" --split val --choose
 ```
 
 `make_pp_starts.py 20 0 0 6` makes train starts instead. `PP_LOOK=0` makes the same starts without the look-around.
@@ -551,6 +571,8 @@ bench/                       v2 benchmark and RL. Reads ground truth to score an
   make_grid.py                   Render six training episodes side by side (image and GIF)
   make_pp_starts.py              v3: pick-and-place starts (zones A and B, look-around, saved at REACH)
   pp_report.py                   v3: full-task table on the test starts
+  carry_shake.py                 v3: a blind carry after the grab (the carry reward, and checkpoint choice)
+  select_carry.py                v3: grab + carry score for controllers and checkpoints
   starts/, results/, checkpoints/  The start set, the results reported above, the chosen policy
   tests/                         Unit and simulation tests
 
@@ -583,8 +605,8 @@ The grab in this repository is an open-loop, hand-parameterised sequence. Its te
 
 ### Pick and place, next steps
 
-- **Train the grab for the carry.** Reward the RL policy for the box still being held after the robot turns and drives, not only for height at the end of the grab. Its extra lifts are lost in the carry today.
-- **Why the look-around still costs grabs.** Even after returning to within a few centimetres, the CMA grab lifts 30 of 40 train starts against 36 without a spin.
+- **A second training seed** for the carry-trained grab, and the remaining two toppled sticks.
+- **Why the look-around still costs the CMA grab.** Even after returning to within a few centimetres, it lifts 30 of 40 train starts against 36 without a spin. The carry-trained RL grab lifts 118 of 120 test starts with the look-around, so it is no longer the limit.
 - **Set the box down upright**, and count a box as placed only when it lies wholly inside B.
 - **Start from anywhere.** The robot still starts about 1 m from the box, facing it, as in v2.
 

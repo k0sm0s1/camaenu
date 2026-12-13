@@ -42,14 +42,18 @@ NK_UP = _E("NK_UP", 0.0)           # deg: neck raised to lift the open coil off 
 # The shift depends on how the box is held, so it is calibrated per grab controller: the learned
 # grab (PPO) lifts higher and the box falls further forward-left. PPO value from its first 34
 # put-downs with the CMA shift, which left the box (+3.2, +4.9) cm from the centre.
-SHIFTS = {"cma": (-0.159, 0.039), "ppo": (-0.127, 0.088)}
+SHIFTS = {"cma": (-0.159, 0.039), "ppo": (-0.127, 0.088),
+          # carry-trained policy (bench/checkpoints/ppo_carry3_80000.zip): set on its 35 train
+          # put-downs with the "ppo" shift, which left the box (+2.0, +2.3) cm from the centre
+          "ppo_carry3": (-0.107, 0.111)}
 SHIFT_X, SHIFT_Y = SHIFTS["cma"]
 
 
 def use_grab(name):
     """Select the put-down shift for a grab controller ('cma' or 'ppo:...'); PLACE_SHIFT_X/Y override."""
     global SHIFT_X, SHIFT_Y
-    SHIFT_X, SHIFT_Y = SHIFTS["ppo" if name.startswith("ppo") else "cma"]
+    key = "cma" if not name.startswith("ppo") else ("ppo_carry3" if "carry3" in name else "ppo")
+    SHIFT_X, SHIFT_Y = SHIFTS[key]
     SHIFT_X = _E("SHIFT_X", SHIFT_X)
     SHIFT_Y = _E("SHIFT_Y", SHIFT_Y)
     return SHIFT_X, SHIFT_Y

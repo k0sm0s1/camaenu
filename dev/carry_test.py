@@ -135,7 +135,8 @@ def _grab_tag():
     spec = os.environ.get("CARRY_GRAB", "cma")
     if spec == "cma":
         return ""
-    m = re.search(r"runs/([^/]+)/checkpoints/ppo_(\d+)", spec)
+    m = (re.search(r"runs/([^/]+)/checkpoints/ppo_(\d+)", spec)
+         or re.search(r"checkpoints/ppo_([A-Za-z0-9]+)_(\d+)\.zip", spec))
     if not m or (m.group(1), m.group(2)) == ("first", "50000"):
         return "_ppo"
     return f"_ppo_{m.group(1)}_{m.group(2)}"

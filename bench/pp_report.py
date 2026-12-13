@@ -62,6 +62,7 @@ def main():
             lines.append(f"| full task, {tier} only | " + " | ".join(
                 pct(sum(STAGES[2][1](runs[n][s]) for s in ss), len(ss)) for n in names) + " |")
     import itertools
+    lines.append("")
     for a, b in itertools.combinations(names, 2):
         only_a = sum(STAGES[2][1](runs[a][s]) and not STAGES[2][1](runs[b][s]) for s in starts)
         only_b = sum(STAGES[2][1](runs[b][s]) and not STAGES[2][1](runs[a][s]) for s in starts)
