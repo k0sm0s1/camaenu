@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camaenu explorer</title>
+<meta name="claude:search" content="An interactive explainer of a simulated elephant robot that picks up a red stick with its trunk and carries it to a blue zone using cameras only. Play a top-down animation of each stage, read the two-day project timeline, explore benchmark results, training curves, per-run outcomes and a concept lab with Wilson and McNemar calculators, then take a quiz. Like a lab notebook and a science museum exhibit in one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14171c);--ink:light-dark(#15181d,#eceef1);--ink2:light-dark(#5b626c,#a3aab4);--line:light-dark(#e3e6ea,#2b3038);--panel:light-dark(#f4f5f7,#1c2027);--floor:#353c47;--floor2:#2a3039;--yel:#f2c200;--blu:#257de0;--red:#d62828;--org:#f47230;--aq:#00b894;--tan:#b3a48a;--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;line-height:1.08;margin:0 0 .4em}
+h2{font-size:clamp(28px,4vw,42px)}h3{font-size:20px}
+p{margin:0 0 .8em;max-width:70ch}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--ink2);font-size:17px}
+button{font:inherit;color:inherit;cursor:pointer}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 16px;min-height:44px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--blu);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+img{max-width:100%;height:auto;display:block}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;z-index:20;max-width:260px;display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav.top .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:8px max(5vw,16px);white-space:nowrap}
+nav.top a{color:var(--ink2);text-decoration:none;padding:8px 10px;border-radius:6px;font-size:14px}
+nav.top a:hover{background:var(--panel);color:var(--ink)}
+nav.top a,nav.top b{flex:none}
+nav.top b{font-family:"Space Grotesk",system-ui,sans-serif;color:var(--ink);padding:8px 10px 8px 0}
+</style>
+<nav class="top"><div class="scroll"><b>camaenu</b><a href="#run">The run</a><a href="#journey">Two days</a><a href="#watch">Watch</a><a href="#results">Results</a><a href="#training">Training</a><a href="#landing">Put-downs</a><a href="#runs">All 120 runs</a><a href="#lab">Concept lab</a><a href="#bugs">What broke</a><a href="#quiz">Quiz</a><a href="#files">Files</a></div></nav>
+
+<style>
+#run{background:var(--floor);color:#eef0f3}
+#run .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-areas:'i s' 'c s';gap:clamp(20px,4vw,48px);align-items:start}
+#run .intro{grid-area:i}#run .sim{grid-area:s}#stageCard{grid-area:c}
+@media(max-width:860px){#run .grid{grid-template-columns:minmax(0,1fr);grid-template-areas:'i' 's' 'c'}}
+#run h1{font-size:clamp(34px,5vw,52px);color:#fff}
+#run .lede{color:#c9ced6}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0 0}
+.figs div{border-top:3px solid var(--yel);padding-top:8px}
+.figs div:nth-child(2){border-color:var(--org)}.figs div:nth-child(3){border-color:var(--aq)}
+.figs b{display:block;font:700 clamp(28px,4vw,40px)/1 "Space Grotesk",system-ui,sans-serif;color:#fff}
+.figs span{font-size:13px;color:#c9ced6}
+.stage-card{background:var(--floor2);border-radius:12px;padding:18px}
+.stage-card h3{color:#fff;margin-bottom:6px}
+.stage-card dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:0;font-size:15px}
+.stage-card dt{color:var(--yel);font-weight:600}.stage-card dd{margin:0;color:#dfe3e8}
+.sim{background:var(--floor2);border-radius:14px;padding:12px}
+#world{width:100%;aspect-ratio:1/1;display:block;max-height:620px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.ctl .chip{background:transparent;color:#eef0f3;border-color:#56606d}
+.ctl .chip[aria-pressed=true]{background:#fff;color:#15181d;border-color:#fff}
+#scrub{flex:1 1 200px;accent-color:var(--yel);min-height:44px}
+.stagebar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:10px}
+.stagebar button{border:0;background:#46505d;color:#eef0f3;border-radius:6px;padding:8px 4px;font-size:13px;min-height:44px;line-height:1.2}
+.stagebar button.on{background:var(--yel);color:#15181d;font-weight:600}
+.cap{font-size:13px;color:#aab2bd;margin-top:8px}
+</style>
+<section class="band" id="run"><div class="wrap grid">
+<div class="intro">
+<h1>An elephant that moves a stick across the room by sight alone</h1>
+<p class="lede">A simulated robot with a 21-segment trunk finds a thin red stick on yellow zone A, lifts it, carries it 2–3 m to blue zone B and puts it down. It has no touch sensors, range finders, IMU or encoders. It sees through five cameras and remembers what it told its own wheels to do.</p>
+<div class="figs">
+<div><b>117/120</b><span>held-out runs end with the stick in B (98%)</span></div>
+<div><b>115/120</b><span>lifts by the v2 RL grab, against 104 by CMA</span></div>
+<div><b>0</b><span>sensors left of the original 45</span></div>
+</div>
+</div>
+<div class="stage-card" id="stageCard" aria-live="polite"></div>
+<div class="sim">
+<svg id="world" viewBox="-3.4 -3.4 6.8 6.8" role="img" aria-label="Top-down animation of one pick-and-place run"></svg>
+<div class="stagebar" id="stagebar"></div>
+<div class="ctl">
+<button class="chip" id="play" aria-pressed="false">▶ Play</button>
+<input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Animation time">
+<button class="chip" id="newB">New spot for B</button>
+</div>
+<div class="cap">A top-down sketch, not the simulator: distances are to scale, the stick is drawn twice its size. Press a stage to jump there.</div>
+</div>
+</div></section>
+
+<style>
+#journey .rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px}
+#journey .rail button{flex:0 0 auto;width:190px;scroll-snap-align:start;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:12px;min-height:44px}
+#journey .rail button small{display:block;color:var(--ink2);font-size:13px;margin-bottom:4px}
+#journey .rail button b{font-weight:600;font-size:15px;line-height:1.3;display:block}
+#journey .rail button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#journey .rail button.on small{color:inherit;opacity:.75}
+.day{display:flex;gap:10px;align-items:center;margin:14px 0 4px;color:var(--ink2);font-size:14px}
+.jrow{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.jdetail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);margin-top:10px;background:var(--panel);border-radius:14px;padding:clamp(16px,3vw,28px)}
+@media(max-width:760px){.jdetail{grid-template-columns:minmax(0,1fr)}}
+.jdetail .num{font:700 clamp(30px,4vw,44px)/1 "Space Grotesk",system-ui,sans-serif;margin:4px 0 6px}
+.jdetail .num small{display:block;font:500 14px/1.4 Inter;color:var(--ink2);margin-top:6px}
+.jdetail ul{margin:0 0 .8em;padding-left:1.2em}.jdetail li{margin-bottom:4px}
+.jdetail figure{margin:0}.jdetail figcaption{font-size:13px;color:var(--ink2);margin-top:6px}
+.jdetail img{border-radius:8px;border:1px solid var(--line);background:#fff}
+</style>
+<section class="band" id="journey"><div class="wrap">
+<h2>Two days, thirteen steps</h2>
+<p class="lede">From a robot that could lift a stick six times out of six, to a measured, trained robot that carries it across the floor. Click a step, or use the arrows.</p>
+<div class="jrow"><button class="chip" id="jPrev" aria-label="Previous step">←</button><button class="chip" id="jNext" aria-label="Next step">→</button></div>
+<div class="rail" id="rail"></div>
+<div class="jdetail" id="jdetail"></div>
+</div></section>
+
+<style>
+#watch{background:var(--floor);color:#eef0f3}
+#watch .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(18px,3vw,40px);align-items:center}
+@media(max-width:860px){#watch .grid{grid-template-columns:minmax(0,1fr)}}
+#watch video{width:100%;border-radius:12px;display:block;background:#000}
+#watch .lede{color:#c9ced6}
+#watch .chap{display:grid;gap:8px;margin-top:12px}
+#watch .chap button{text-align:left;border:1px solid #56606d;background:transparent;color:#eef0f3;border-radius:10px;padding:10px 14px;min-height:44px}
+#watch .chap button span{color:var(--yel);font-weight:600;margin-right:8px}
+#watch code{background:var(--floor2);padding:2px 6px;border-radius:4px;color:#fff}
+</style>
+<section class="band" id="watch"><div class="wrap grid">
+<div><video id="vid" src="media/pick_and_place.mp4" poster="media/poster.jpg" controls muted playsinline preload="metadata"></video></div>
+<div>
+<h2 style="color:#fff">Watch the real thing</h2>
+<p class="lede">Test start <code>perturbed_test_033</code>: B is 2.5 m away, 169° round, so <b>behind</b> the robot. The carry-trained grab lifts the stick, turns slowly the short way, drives, finds B and puts the stick down 6.6 cm from its centre. This is a render in the cloud at 4× speed; the same start on the Mac landed 4.9 cm from the centre.</p>
+<div class="chap" id="chap"></div>
+<p class="lede" style="margin-top:14px;font-size:15px">On your Mac: <code>MUJOCO_GL=cgl mjpython bench/watch_pp.py perturbed_test_033</code></p>
+</div>
+</div></section>
+
+<style>
+.row2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(18px,3vw,44px);align-items:start}
+@media(max-width:860px){.row2{grid-template-columns:minmax(0,1fr)}}
+.toggles{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}
+.toggles .chip i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.fun{display:grid;gap:16px}
+.fun .st{display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:10px;align-items:center}
+@media(max-width:520px){.fun .st{grid-template-columns:minmax(0,1fr)}}
+.fun .st>span{font-weight:600;font-size:15px}
+.bars{display:grid;gap:4px}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+.bar i{display:block;height:18px;border-radius:0 4px 4px 0;transition:width .5s}
+.bar b{color:var(--ink);font-weight:600;font-size:14px}
+.big{font:700 clamp(40px,6vw,64px)/1 "Space Grotesk",system-ui,sans-serif}
+.side{background:var(--panel);border-radius:14px;padding:clamp(16px,3vw,26px)}
+.side p{font-size:15px}
+.vs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:baseline;margin:10px 0 16px}
+.vs b{font:700 24px/1 "Space Grotesk",system-ui,sans-serif}
+.lift3 .bar i{height:22px}
+</style>
+<section class="band" id="results"><div class="wrap">
+<h2>The carry-trained grab finishes 117 of 120 runs. CMA finishes 101</h2>
+<p class="lede">Each grab was run once on the same 120 held-out pick-and-place starts that nothing was tuned on. Toggle grabs to compare where each loses runs.</p>
+<div class="row2">
+<div>
+<div class="toggles" id="ftog"></div>
+<div class="fun" id="funnel"></div>
+</div>
+<div class="side">
+<h3>Are the differences real?</h3>
+<p>Count only the starts where two grabs disagree. If they were equally good, each side would win about half of those. The exact McNemar test gives the chance of a split this lopsided by luck.</p>
+<div class="vs">
+<b>17 : 1</b><span>carry-trained vs CMA · <i>p</i> = 0.00015</span>
+<b>20 : 1</b><span>carry-trained vs v2 RL · <i>p</i> = 0.00002</span>
+<b>16 : 13</b><span>CMA vs v2 RL · <i>p</i> = 0.71, no real difference</span>
+</div>
+<h3>v2: lift only, 120 held-out starts</h3>
+<div class="bars lift3" id="lift3"></div>
+<p style="margin-top:10px">PPO vs CMA on disagreeing starts: 13 : 2, <i>p</i> = 0.007.</p>
+</div>
+</div>
+</div></section>
+
+<style>
+#training{background:var(--panel)}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px)}
+@media(max-width:860px){.charts{grid-template-columns:minmax(0,1fr)}}
+.chart{background:var(--bg);border-radius:14px;padding:16px}
+.chart svg{width:100%;height:300px;display:block;overflow:visible}
+.chart p{font-size:14px;color:var(--ink2);margin:8px 0 0}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink2);margin-bottom:6px}
+.leg i{display:inline-block;width:18px;height:3px;vertical-align:4px;margin-right:6px}
+</style>
+<section class="band" id="training"><div class="wrap">
+<h2>Training made the grab worse before it made it better</h2>
+<p class="lede">Every checkpoint was scored on held-out starts. Without that, the v2 dip at 6–10k decisions and the v3 plateau would both be invisible. Hover for values.</p>
+<div class="charts">
+<div class="chart"><h3>v2 · lift success per checkpoint</h3><div class="leg"><span><i style="background:var(--s1)"></i>test (120)</span><span><i style="background:var(--s2)"></i>validation (60), used to choose</span><span><i style="background:var(--ink2)"></i>CMA on test</span></div><svg id="c1"></svg><p>The policy chosen on validation, <b>ppo_50000</b>, scored 115/120. Three checkpoints reached 117 on test (40k, 44k and the final 50,250). Choosing on test would have claimed 98%.</p></div>
+<div class="chart"><h3>v3 · training with a carry in the reward</h3><div class="leg"><span><i style="background:var(--s3)"></i>still held after a blind carry</span><span><i style="background:var(--s3);opacity:.45"></i>lifted</span></div><svg id="c2"></svg><p>Share of training grabs (exploration noise on), 8-point rolling mean. Resumed from the v2 policy at 50k decisions; 30k more took 8.7 hours.</p></div>
+<div class="chart" style="grid-column:1/-1"><h3>v3 · validation, lift then blind carry (60 starts)</h3><div class="leg"><span><i style="background:var(--s3)"></i>carry-trained checkpoints</span><span><i style="background:var(--s1)"></i>CMA</span><span><i style="background:var(--s2)"></i>v2 RL</span></div><svg id="c3" style="height:240px"></svg><p>Every checkpoint from 58k on held 57–60 of 60. The last full one, ppo_80000, held 60 and was chosen. Read it as one point on a plateau, not a lucky peak.</p></div>
+</div>
+</div></section>
+
+<style>
+#landing .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);align-items:center}
+@media(max-width:860px){#landing .grid{grid-template-columns:minmax(0,1fr)}}
+#scatter{width:100%;aspect-ratio:1/1;max-height:520px;display:block}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.stat3 div{border-top:3px solid var(--line);padding-top:6px}
+.stat3 b{display:block;font:700 26px/1.1 "Space Grotesk",system-ui,sans-serif}
+.stat3 span{font-size:13px;color:var(--ink2)}
+</style>
+<section class="band" id="landing"><div class="wrap grid">
+<div>
+<h2>Where the stick came to rest</h2>
+<p class="lede">Each dot is one put-down, in the robot's own frame, relative to the centre of B. The blue square is B. Lowering swings the stick back and to the left, so each grab parks with its own offset, measured on train starts, to cancel that.</p>
+<div class="toggles" id="stog"></div>
+<div class="stat3" id="lstat"></div>
+<p style="font-size:14px;color:var(--ink2)">B is drawn axis-aligned for clarity. In the world it can sit at any angle to the robot, so a dot just past the square's edge may still have counted as inside. Hover a dot for its start.</p>
+</div>
+<div><svg id="scatter" viewBox="0 0 100 100" role="img" aria-label="Scatter of put-down positions"></svg></div>
+</div></section>
+
+<style>
+#runs{background:var(--panel)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px;margin:14px 0}
+.tiles button{aspect-ratio:1/1;border:0;border-radius:5px;padding:0;min-height:34px;position:relative}
+.tiles button.sel{outline:3px solid var(--ink);outline-offset:1px}
+.tiles button.dim{opacity:.18}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--ink2)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.rdetail{background:var(--bg);border-radius:14px;padding:18px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:560px){.rdetail{grid-template-columns:minmax(0,1fr)}}
+.rdetail table{border-collapse:collapse;width:100%;font-size:14px}
+.rdetail th,.rdetail td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.rdetail th{color:var(--ink2);font-weight:500}
+.cmd{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.cmd code{background:var(--panel);padding:6px 8px;border-radius:6px;flex:1 1 260px}
+</style>
+<section class="band" id="runs"><div class="wrap">
+<h2>All 120 test runs, one tile each</h2>
+<p class="lede">Pick a grab to colour the tiles by how its run ended. "Where they differ" fades the starts where all three grabs ended the same way. Click a tile for the details and the command to watch it.</p>
+<div class="toggles" id="rtog"></div>
+<div class="legend" id="rleg"></div>
+<div class="tiles" id="tiles"></div>
+<div class="rdetail" id="rdetail"></div>
+</div></section>
+
+<style>
+.labs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,32px);margin-bottom:28px}
+@media(max-width:860px){.labs{grid-template-columns:minmax(0,1fr)}}
+.lab{border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,24px)}
+.lab label{display:block;font-size:14px;color:var(--ink2);margin-top:10px}
+.lab input[type=range]{width:100%;min-height:36px;accent-color:var(--blu)}
+.lab input[type=number]{font:inherit;font-size:16px;width:6em;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.ci{position:relative;height:44px;background:var(--panel);border-radius:8px;margin:14px 0 6px}
+.ci i{position:absolute;top:10px;height:24px;background:var(--blu);opacity:.35;border-radius:4px}
+.ci b{position:absolute;top:4px;width:3px;height:36px;background:var(--ink);border-radius:2px}
+.ciax{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)}
+.out{font:700 24px/1.2 "Space Grotesk",system-ui,sans-serif;margin:10px 0 4px}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pre .chip{font-size:14px}
+details{border-top:1px solid var(--line);padding:12px 0}
+details summary{cursor:pointer;font-weight:600;font-size:17px;min-height:32px;list-style-position:outside}
+details p{margin:.6em 0 0;color:var(--ink)}
+.gloss{columns:2 380px;column-gap:40px}
+.gloss details{break-inside:avoid}
+</style>
+<section class="band" id="lab"><div class="wrap">
+<h2>Concept lab</h2>
+<p class="lede">The ideas behind the numbers, with two calculators you can play with.</p>
+<div class="labs">
+<div class="lab">
+<h3>How sure is "117 of 120"?</h3>
+<p>A success rate from a finite number of runs is uncertain. The <b>Wilson 95% interval</b> is the range of true rates that would plausibly give the count you saw.</p>
+<label for="wk">Successes: <b id="wkv"></b></label><input type="range" id="wk" min="0" max="120" value="117">
+<label for="wn">Runs: <b id="wnv"></b></label><input type="range" id="wn" min="5" max="300" value="120">
+<div class="ci" id="ci"><i></i><b></b></div><div class="ciax"><span>0%</span><span>50%</span><span>100%</span></div>
+<div class="out" id="wout"></div>
+<div class="pre" id="wpre"></div>
+</div>
+<div class="lab">
+<h3>Is A really better than B?</h3>
+<p>Run both on the same starts. Ignore starts where both succeed or both fail. <b>b</b> = starts only A got, <b>c</b> = starts only B got. The <b>exact McNemar test</b> asks how often a fair coin would split b + c this unevenly.</p>
+<label for="mb">b (only A succeeded)</label><input type="number" id="mb" min="0" max="200" value="17">
+<label for="mc">c (only B succeeded)</label><input type="number" id="mc" min="0" max="200" value="1">
+<div class="out" id="mout"></div>
+<p id="mtxt" style="font-size:15px;color:var(--ink2)"></p>
+<div class="pre" id="mpre"></div>
+</div>
+</div>
+<div class="gloss" id="gloss"></div>
+</div></section>
+
+<style>
+#bugs{background:var(--floor);color:#eef0f3}
+#bugs .lede{color:#c9ced6}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:18px}
+.card{background:var(--floor2);border-radius:14px;padding:18px}
+.card h3{color:#fff;font-size:18px}
+.card p{font-size:15px;color:#dfe3e8;margin-bottom:.5em}
+.card .fix{color:var(--yel);font-weight:600}
+</style>
+<section class="band" id="bugs"><div class="wrap">
+<h2 style="color:#fff">What broke, and what it taught</h2>
+<p class="lede">Most of the progress came from watching a failure closely and changing one thing.</p>
+<div class="cards" id="cards"></div>
+</div></section>
+
+<style>
+.quiz{display:grid;gap:16px;max-width:860px}
+.q{border:1px solid var(--line);border-radius:14px;padding:18px}
+.q h3{font-size:18px;font-family:Inter;font-weight:600;line-height:1.4}
+.q .opts{display:grid;gap:8px;margin-top:10px}
+.q .opts button{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;min-height:44px}
+.q .opts button.right{border-color:var(--aq);background:color-mix(in srgb,var(--aq) 16%,var(--bg))}
+.q .opts button.wrong{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--bg))}
+.q .why{font-size:15px;margin-top:10px;color:var(--ink2)}
+#score{font:700 22px "Space Grotesk",system-ui,sans-serif;margin-top:6px}
+</style>
+<section class="band" id="quiz"><div class="wrap">
+<h2>Check yourself</h2>
+<p class="lede">Six questions on the two days. Pick an answer to see why.</p>
+<div id="score"></div>
+<div class="quiz" id="qz"></div>
+</div></section>
+
+<style>
+#files{background:var(--panel)}
+.ftab{border-collapse:collapse;width:100%;font-size:15px;margin-top:12px}
+.ftab td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ftab td:first-child{white-space:nowrap}
+.cmds{display:grid;gap:10px;margin-top:22px}
+.cmds div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cmds code{background:var(--bg);padding:8px 10px;border-radius:8px;flex:1 1 300px}
+footer{padding:28px max(5vw,16px);font-size:14px;color:var(--ink2);text-align:center}
+</style>
+<section class="band" id="files"><div class="wrap">
+<h2>Where everything lives</h2>
+<div class="scroll"><table class="ftab stack"><thead><tr><td>File</td><td>What it is</td></tr></thead><tbody id="ftab"></tbody></table></div>
+<div class="cmds" id="cmds"></div>
+</div></section>
+<footer>Every number on this page is read from <code>bench/results/</code> in the repository (embedded as <code>data.json</code>). Simulation only: MuJoCo 4.1.0, results from one Mac unless noted.</footer>
+
+<div class="tip" id="tip"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tip=$('#tip');
+const showTip=(e,h)=>{tip.innerHTML=h;tip.style.display='block';const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+'px';tip.style.top=(e.clientY+14)+'px'};
+const hideTip=()=>{tip.style.display='none'};
+const copy=(btn,text)=>{navigator.clipboard?.writeText(text).then(()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy',1400)}).catch(()=>{btn.textContent='Select and copy'})};
+
+/* ---------- stage texts ---------- */
+const STAGES=[
+ {n:'Find',t:'1 · Find the stick',what:'Spin until any camera sees strongly red pixels, then drive toward them.',hard:'There is no range finder, so how far away is it?',fix:'The bottom edge of the red blob is where the stick meets the floor. A ray through that pixel hits the floor plane at a known point: 1–4 cm accurate out to 3 m.'},
+ {n:'Look',t:'2 · Look around',what:'As soon as the stick is seen, about 1 m away, turn one full circle with the trunk empty (about 19 s) and note where blue zone B is.',hard:'With the stick held, the cameras see floor only out to about 2.6 m, and turning faster than about 5°/s while carrying throws the stick out.',fix:'Learn B’s direction first, while turning is cheap, so the carry can take the short way round.'},
+ {n:'Back',t:'3 · Go back',what:'Return to the spot it spun from.',hard:'The robot cannot turn on the spot: a slow turn pivots about a point ~30 cm to the side, so a full circle slides it 10–30 cm. CMA lifted 36 of 40 train starts without the spin and only 27 with it.',fix:'Measure yellow zone A before and after the spin (about 2 mm and 0.5° accurate). One planned turn, drive, turn move brings it back. That recovered 30 of 40.'},
+ {n:'Grab',t:'4 · Grab (RL)',what:'Park with the stick 0.52 m ahead and 20° left, turn until it is beside the trunk, lower the trunk, curl, lift.',hard:'It is open loop: no touch or force sensing to close it. 1 cm in the park spot decided between a lift and a topple.',fix:'CMA-ES tuned ten settings (87% lift). A PPO policy nudges six of them at five moments from camera features (96%). Retrained with a carry in its reward, it lifts 118 of 120 and drops none.'},
+ {n:'Carry',t:'5 · Carry',what:'Turn slowly toward B, drive at it, steer on it once a camera sees it, square up in the last metre, creep the last 30 cm by time.',hard:'After driving and turning to the grab, the robot no longer knows which way B is: the stick’s bearing alone was up to 51° wrong.',fix:'Count its own turns from wheel commands: 0.81° per unit per second spinning, 0.18° driving. B’s direction at the grab: median 5° off, worst 30°. Cameras fix the rest.'},
+ {n:'Put down',t:'6 · Put down',what:'Crouch, lower the trunk, release the cables slowly, lift the neck clear, back away.',hard:'Lowering swings the stick back and left in the coil, and then it falls over. Early put-downs landed up to 16 cm off, outside B.',fix:'Park with B’s centre offset from the held stick, separately per grab: CMA (−15.9, +3.9) cm, carry-trained (−10.7, +11.1) cm. Median landing 4.3 cm from centre.'}
+];
+
+/* ---------- top-down world ---------- */
+const svg=$('#world');const NS='http://www.w3.org/2000/svg';
+const lerp=(a,b,u)=>a+(b-a)*u;const ease=u=>u<.5?2*u*u:1-((-2*u+2)**2)/2;
+const rot=(x,y,t)=>[x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)];
+const angD=(a,b)=>{let d=(b-a)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d};
+const presets=[150,95,-35,215,30,-120];let presetI=0;
+let segs=[],T=0,stageStart=[],t=0,playing=false,last=0,Bpos=[0,0];
+const S0={x:-1.45,y:-0.55,th:0.5};
+const STICK=[0.52,0.055];
+function build(phiDeg){
+ const phi=phiDeg*Math.PI/180;const B=[2.5*Math.cos(phi),2.5*Math.sin(phi)];Bpos=B;
+ segs=[];stageStart=[];
+ let P={...S0},curl=0;
+ const push=(st,d,f)=>segs.push({st,d,f});
+ const mark=i=>stageStart[i]=segs.reduce((a,s)=>a+s.d,0);
+ // 0 find
+ mark(0);
+ const th1=Math.atan2(-P.y,-P.x);const a0={...P};
+ push(0,.9,u=>({x:a0.x,y:a0.y,th:a0.th+angD(a0.th,th1)*ease(u),curl:0,held:0}));
+ const p1=[-Math.cos(th1)*1.0,-Math.sin(th1)*1.0];
+ push(0,1.8,u=>({x:lerp(a0.x,p1[0],ease(u)),y:lerp(a0.y,p1[1],ease(u)),th:th1,curl:0,held:0}));
+ // 1 look
+ mark(1);
+ const perp=[-Math.sin(th1),Math.cos(th1)];const drift=[perp[0]*.17-Math.cos(th1)*.06,perp[1]*.17-Math.sin(th1)*.06];
+ const bAng=Math.atan2(B[1]-p1[1],B[0]-p1[0]);const seenU=((bAng-th1)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)/(2*Math.PI);
+ push(1,3.6,u=>({x:p1[0]+drift[0]*u+perp[0]*.05*Math.sin(Math.PI*2*u),y:p1[1]+drift[1]*u+perp[1]*.05*Math.sin(Math.PI*2*u),th:th1+2*Math.PI*u,curl:0,held:0,ray:u>=seenU?1:0}));
+ // 2 back
+ mark(2);
+ const q=[p1[0]+drift[0],p1[1]+drift[1]];
+ push(2,1.6,u=>({x:lerp(q[0],p1[0],ease(u)),y:lerp(q[1],p1[1],ease(u)),th:th1+0.35*Math.sin(Math.PI*u),curl:0,held:0,ray:1,ghost:1}));
+ // 3 grab
+ mark(3);
+ const thp=th1-20*Math.PI/180;const loc=[.52*Math.cos(20*Math.PI/180),.52*Math.sin(20*Math.PI/180)];const r1=rot(loc[0],loc[1],thp);const pp=[-r1[0],-r1[1]];
+ push(3,1.5,u=>({x:lerp(p1[0],pp[0],ease(u)),y:lerp(p1[1],pp[1],ease(u)),th:lerp(th1,thp,ease(u)),curl:0,held:0,ray:1}));
+ const dth=(20-6.07)*Math.PI/180;
+ push(3,.9,u=>({x:pp[0],y:pp[1],th:thp+dth*ease(u),curl:0,held:0,ray:1}));
+ const thG=thp+dth;
+ push(3,1.2,u=>({x:pp[0],y:pp[1],th:thG,curl:ease(u),held:0,ray:1,lift:0}));
+ push(3,.5,u=>({x:pp[0],y:pp[1],th:thG,curl:1,held:1,ray:1,lift:u}));
+ // 4 carry
+ mark(4);
+ const thc0=Math.atan2(B[1]-pp[1],B[0]-pp[0]);const dturn=angD(thG,thc0);
+ const tturn=Math.max(.8,Math.abs(dturn)/(Math.PI/2)*2.4);
+ push(4,tturn,u=>({x:pp[0],y:pp[1],th:thG+dturn*ease(u),curl:1,held:1,lift:1,ray:1}));
+ const thc=thG+dturn;const rs=rot(STICK[0],STICK[1],thc);const pe=[B[0]-rs[0],B[1]-rs[1]];
+ const dist=Math.hypot(pe[0]-pp[0],pe[1]-pp[1]);
+ push(4,Math.max(1.6,dist*1.1),u=>({x:lerp(pp[0],pe[0],ease(u)),y:lerp(pp[1],pe[1],ease(u)),th:thc+.04*Math.sin(Math.PI*u),curl:1,held:1,lift:1,ray:1,bseen:u>.35?1:0}));
+ // 5 put down
+ mark(5);
+ const land=(()=>{const o=rot(-.02,.035,thc);return [B[0]+o[0],B[1]+o[1]]})();
+ push(5,1.2,u=>({x:pe[0],y:pe[1],th:thc,curl:1-ease(u)*.9,held:u<.6?1:0,lift:1-u,fall:u,land,ray:1,bseen:1}));
+ const back=[pe[0]-Math.cos(thc)*.45,pe[1]-Math.sin(thc)*.45];
+ push(5,1.3,u=>({x:lerp(pe[0],back[0],ease(u)),y:lerp(pe[1],back[1],ease(u)),th:thc,curl:.1*(1-u),held:0,fall:1,land,ray:1,bseen:1,done:u>.8}));
+ T=segs.reduce((a,s)=>a+s.d,0);
+ const xs=[S0.x,0,B[0],q[0],back[0]],ys=[S0.y,0,B[1],q[1],back[1]];const x0=Math.min(...xs)-.7,x1=Math.max(...xs)+.7,y0=Math.min(...ys)-.7,y1=Math.max(...ys)+.7;const side=Math.max(x1-x0,y1-y0,3.6);const cx=(x0+x1)/2,cy=(y0+y1)/2;svg.setAttribute('viewBox',`${(cx-side/2).toFixed(2)} ${(-cy-side/2).toFixed(2)} ${side.toFixed(2)} ${side.toFixed(2)}`);
+}
+function stateAt(tt){let a=0;for(const s of segs){if(tt<=a+s.d){return {...s.f(Math.max(0,(tt-a)/s.d)),st:s.st}}a+=s.d}const s=segs[segs.length-1];return {...s.f(1),st:s.st}}
+function trunkPts(c){const pts=[];const cx=STICK[0],cy=STICK[1],R=.05;
+ for(let i=0;i<=24;i++){const s=i/24;const sx=.40+.45*s,sy=0;
+  let kx,ky;if(s<.35){const v=s/.35;kx=.40+(cx-R*1.3-.40)*v;ky=0+(cy-.04)*v*.3}else{const v=(s-.35)/.65;const a=-2.4+v*5.4;kx=cx+R*Math.cos(a);ky=cy+R*Math.sin(a)}
+  pts.push([lerp(sx,kx,c),lerp(sy,ky,c)])}return pts}
+const tr=(P,lx,ly)=>{const r=rot(lx,ly,P.th);return [P.x+r[0],P.y+r[1]]};
+function draw(){
+ const S=stateAt(t);const P=S;
+ const poly=pts=>pts.map(p=>p[0].toFixed(3)+','+(-p[1]).toFixed(3)).join(' ');
+ const box=(cx,cy,w,h,th)=>{const c=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([a,b])=>{const r=rot(a,b,th);return [cx+r[0],cy+r[1]]});return poly(c)};
+ let h='';
+ // grid
+ for(let g=-5;g<=5;g++)h+=`<line x1="${g}" y1="-5" x2="${g}" y2="5" stroke="#ffffff" stroke-opacity=".05" stroke-width=".01"/><line y1="${g}" x1="-5" y2="${g}" x2="5" stroke="#ffffff" stroke-opacity=".05" stroke-width=".01"/>`;
+ h+=`<polygon points="${box(0,0,.25,.25,.2)}" fill="#f2c200"/>`;
+ h+=`<polygon points="${box(Bpos[0],Bpos[1],.25,.25,-.3)}" fill="#257de0"/>`;
+ h+=`<text x="0" y="0.32" fill="#f2c200" font-size=".16" text-anchor="middle" font-family="Inter">A</text>`;
+ h+=`<text x="${Bpos[0].toFixed(2)}" y="${(-Bpos[1]+.34).toFixed(2)}" fill="#8fc0ff" font-size=".16" text-anchor="middle" font-family="Inter">B</text>`;
+ if(S.ray){const c=tr(P,.3,0);h+=`<line x1="${c[0].toFixed(3)}" y1="${(-c[1]).toFixed(3)}" x2="${Bpos[0].toFixed(3)}" y2="${(-Bpos[1]).toFixed(3)}" stroke="#8fc0ff" stroke-width=".018" stroke-dasharray=".06 .05" opacity="${S.bseen?.9:.45}"/>`}
+ if(S.ghost){h+=`<circle cx="${P.x.toFixed(3)}" cy="${(-P.y).toFixed(3)}" r=".05" fill="#f2c200" opacity=".6"/>`}
+ // shadow
+ h+=`<polygon points="${box(P.x+.04,P.y-.04,.6,.4,P.th)}" fill="#000" opacity=".25"/>`;
+ // wheels
+ for(const [wx,wy] of [[.2,.2],[.2,-.2],[-.2,.2],[-.2,-.2]]){const c=tr(P,wx,wy);h+=`<polygon points="${box(c[0],c[1],.13,.06,P.th)}" fill="#e2672a"/>`}
+ // body + head
+ const bc=tr(P,0,0),hc=tr(P,.33,0);
+ h+=`<polygon points="${box(bc[0],bc[1],.56,.32,P.th)}" fill="#b3a48a" stroke="#6b604f" stroke-width=".012"/>`;
+ h+=`<polygon points="${box(hc[0],hc[1],.14,.2,P.th)}" fill="#9d8f76" stroke="#6b604f" stroke-width=".012"/>`;
+ const e1=tr(P,.37,.07),e2=tr(P,.37,-.07);h+=`<circle cx="${e1[0].toFixed(3)}" cy="${(-e1[1]).toFixed(3)}" r=".018" fill="#15181d"/><circle cx="${e2[0].toFixed(3)}" cy="${(-e2[1]).toFixed(3)}" r=".018" fill="#15181d"/>`;
+ // stick
+ const stickW=.07;
+ let stick='';
+ if(S.fall!==undefined&&!S.held){const f=Math.min(1,S.fall*1.6);const L=lerp(stickW,.2,f);stick=`<polygon points="${box(S.land[0],S.land[1],L,stickW*.8,P.th+2.3)}" fill="#d62828" stroke="#7a1010" stroke-width=".01"/>`}
+ else if(S.held){const c=tr(P,STICK[0],STICK[1]);const z=(S.lift??0)*.02;stick=`<polygon points="${box(c[0]+z,c[1]-z,stickW,stickW,P.th)}" fill="#d62828" stroke="#7a1010" stroke-width=".01"/>`}
+ else{stick=`<polygon points="${box(0,0,stickW,stickW,.2)}" fill="#d62828" stroke="#7a1010" stroke-width=".01"/>`}
+ // trunk
+ const tp=trunkPts(S.curl||0).map(p=>tr(P,p[0],p[1]));
+ const tpath=poly(tp);
+ if(S.held){h+=`<polyline points="${tpath}" fill="none" stroke="#f47230" stroke-width=".05" stroke-linecap="round" stroke-linejoin="round"/>`+stick}
+ else{h+=`<polyline points="${tpath}" fill="none" stroke="#f47230" stroke-width=".05" stroke-linecap="round" stroke-linejoin="round"/>`+stick}
+ if(S.done){h+=`<text x="${Bpos[0].toFixed(2)}" y="${(-Bpos[1]-.3).toFixed(2)}" fill="#ffffff" font-size=".18" text-anchor="middle" font-family="Space Grotesk, system-ui, sans-serif",system-ui,sans-serif font-weight="700">in B ✓</text>`}
+ svg.innerHTML=h;
+ $('#scrub').value=Math.round(t/T*1000);
+ setStage(S.st);
+}
+let curStage=-1;
+function setStage(i){if(i===curStage)return;curStage=i;
+ document.querySelectorAll('#stagebar button').forEach((b,j)=>b.classList.toggle('on',j===i));
+ const s=STAGES[i];$('#stageCard').innerHTML=`<h3>${s.t}</h3><dl><dt>What</dt><dd>${s.what}</dd><dt>Hard part</dt><dd>${s.hard}</dd><dt>Fix</dt><dd>${s.fix}</dd></dl>`}
+$('#stagebar').innerHTML=STAGES.map((s,i)=>`<button data-i="${i}">${i+1} ${s.n}</button>`).join('');
+$('#stagebar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;t=stageStart[+b.dataset.i]+.001;draw();if(!reduce)setPlay(true)});
+function setPlay(p){playing=p;$('#play').setAttribute('aria-pressed',p);$('#play').textContent=p?'❚❚ Pause':'▶ Play';if(p){last=performance.now();requestAnimationFrame(loop)}}
+function loop(now){if(!playing)return;t+=(now-last)/1000;last=now;if(t>=T){t=T;draw();setPlay(false);return}draw();requestAnimationFrame(loop)}
+$('#play').addEventListener('click',()=>{if(t>=T)t=0;setPlay(!playing)});
+$('#scrub').addEventListener('input',e=>{t=e.target.value/1000*T;draw()});
+$('#newB').addEventListener('click',()=>{presetI=(presetI+1)%presets.length;build(presets[presetI]);t=0;draw();if(!reduce)setPlay(true)});
+build(presets[0]);t=0;draw();if(!reduce)setPlay(true);
+
+/* ---------- journey ---------- */
+const J=[
+ {d:'Before',s:'Where we started',num:'6 of 6',sub:'full camera-only runs lifted the stick (v1)',p:['The robot came with 45 sensors. All were stripped out; the model asserts it has none.','Five cameras find the red stick and turn pixels into floor positions. A scripted grab, tuned by CMA-ES, curls the trunk round it.','Six runs is an anecdote, not a rate. That set up day one.'],img:'img/box_held_in_the_coil.jpg',cap:'The trunk curled round the stick, stick off the floor.'},
+ {d:'Day 1',s:'Build a benchmark',num:'281',sub:'saved start states: train 100, validation 60, test 120',p:['Each start is the full physics state at the moment the trunk begins to reach, so every controller faces exactly the same situation.','Two tiers: nominal, and perturbed (a hidden 3 cm / 3° parking error, standing in for a biased camera).','Wilson 95% intervals on every rate; exact McNemar tests for every comparison. Outcomes are labelled from ground truth: lifted, tilted, dropped, toppled, pushed, missed.'],img:'img/outcomes.png',cap:'How each grab ended on the 120 test starts.'},
+ {d:'Day 1',s:'Turn the grab into an RL environment',num:'5 × 6',sub:'decisions per grab × offsets per decision',p:['The policy does not replace the scripted grab; it corrects it. At REACH, SQUEEZE, CINCH, DROPUP and LEGS it outputs six small offsets: neck, trunk bend, extension, crouch, cable pull, curl direction.','The actor sees 16 camera features only. The critic also sees 6 ground-truth numbers during training (asymmetric actor-critic). A test checks the actor ignores them.','Why only five decisions? Rendering camera images is the slow part. Phase-level decisions keep a grab to a few seconds of compute.'],img:'img/training_envs.png',cap:'Six simulators training in parallel.'},
+ {d:'Day 1',s:'Train PPO and watch it dip',num:'50,000',sub:'decisions · about 10,000 grabs · 3 hours on a laptop CPU',p:['At 6,000–10,000 decisions the policy lifted only 71% of test boxes, worse than CMA. It passed CMA at about 26,000 and stayed at 92–98%.','The checkpoint was picked on validation (ppo_50000), then scored once on test.','Reward: lift height while upright, a bonus for success and a penalty for toppling. It never rewards contact, because v1’s search had learned to knock the stick flat to "touch" it.'],img:'img/learning_curve.png',cap:'Each checkpoint on test and validation.'},
+ {d:'Day 1',s:'v2 result',num:'96%',sub:'115 of 120 held-out lifts (91–98%), against CMA 104 and hand-tuned 71',p:['On disagreeing starts the policy won 13 to 2, p = 0.007.','The gain is biggest when parking goes wrong: 56 vs 50 of 60 perturbed starts.','The robot’s camera self-check agreed with the truth 97–98% of the time, but its mistakes were almost all false "lifted" calls on pushed sticks.'],img:'img/per_start.png',cap:'Which test starts each controller lifts (blue).'},
+ {d:'Day 2',s:'New goal: carry it from A to B',num:'2–3 m',sub:'from yellow zone A to a 25 cm blue zone B, in any direction',p:['The stick stands on yellow zone A; blue zone B can be anywhere, including behind the robot. Success: the stick’s centre ends up inside B.','Same rules: cameras and the robot’s own commands only. New pieces: find B, keep track of it, carry, put down.','New start sets with zones were generated: 40 train, 60 validation, 120 test.']},
+ {d:'Day 2',s:'Look around first, and pay for it',num:'36 → 27',sub:'CMA lifts on 40 train starts without vs with the spin',p:['Turning while carrying must be slower than ~5°/s, and with the stick held the cameras see only ~2.6 m. So the robot spins once, trunk empty, to find B.','Spinning at the park spot made it orbit and topple grabs, so the spin moved to the first sighting.','Even so, a slow turn pivots about a point ~30 cm to the side. The robot slid 10–30 cm and met the stick at a face angle the grab was never tuned for.']},
+ {d:'Day 2',s:'Zone A as a compass',num:'2 mm · 0.5°',sub:'accuracy of vision.pad_pose out to 1.6 m',p:['Before spinning, the robot measures yellow zone A’s position and edge angle. Afterwards, A tells it how far it turned and slid.','It drives back with one turn / drive / turn move, planned with a measured model of the pivot. Repeating the move did not beat ~5 cm, so it moves once.','CMA lifts recovered from 27 to 30 of 40. Two starts returned within 0.6 cm and still toppled: not fully explained.']},
+ {d:'Day 2',s:'Count your own turns',num:'5°',sub:'median error in B’s direction at the grab (worst 30°)',p:['After the look-around the robot drives and turns before grabbing. The stick’s bearing alone left B’s direction up to 51° wrong.','Dead reckoning: it integrates its own wheel commands, 0.81° per unit of right-minus-left per second spinning, 0.18° driving.','The carry corrects whatever error is left once a camera sees B.']},
+ {d:'Day 2',s:'Put it down where you mean to',num:'16 cm → 4 cm',sub:'worst early landing vs median landing after the offset',p:['Lowering swings the stick back and to the left in the coil; it is held ~28° off vertical, then it falls over.','So the robot parks with B’s centre offset from the held stick. Each grab holds the stick differently, so each gets its own offset, set on train starts.','CMA (−15.9, +3.9) cm, v2 RL (−12.7, +8.8) cm, carry-trained (−10.7, +11.1) cm.']},
+ {d:'Day 2',s:'The better grab drops more',num:'11 vs 3',sub:'sticks dropped while driving: v2 RL vs CMA (test)',p:['The v2 policy lifts 8 more sticks than CMA, but finished fewer runs: 98 vs 101.','Its reward asked for height at the end of the grab. Nothing asked the stick to stay put while the robot turns and drives.','Optimising one stage hurt the next. The fix had to be in the reward.']},
+ {d:'Day 2',s:'Train the grab for the carry',num:'80 / 80',sub:'start × grab pairs where the blind carry matched the real carry',p:['After each lift, a 30 s blind carry: slow 60–180° turn, 1–2 m drive, second turn, stop. Held +1, dropped −1, on top of the lift reward.','30,000 more decisions from the v2 policy, 8.7 hours. Held-after-carry in training rose from about 60% to about 80%.','The first attempt froze for an hour: six workers deadlocked in the macOS Metal shader cache. Clearing the cache and a file lock on each first render fixed it.']},
+ {d:'Day 2',s:'Final test',num:'117 / 120',sub:'runs ending with the stick in B (98%, 93–99%)',p:['Lifted 118, carried all 118, one landed 16 cm from centre (just outside). No drops.','17 : 1 against CMA (p = 0.00015), 20 : 1 against the v2 grab (p = 0.00002).','Everything tuned was set on train or validation starts and checked once on test.']}
+];
+let jI=0;
+$('#rail').innerHTML=J.map((j,i)=>`<button data-i="${i}" id="j${i}"><small>${j.d} · ${i}</small><b>${j.s}</b></button>`).join('');
+function showJ(i,scroll){jI=Math.max(0,Math.min(J.length-1,i));const j=J[jI];
+ document.querySelectorAll('#rail button').forEach((b,k)=>b.classList.toggle('on',k===jI));
+ if(scroll){const b=$('#j'+jI);b.parentElement.scrollTo({left:b.offsetLeft-b.parentElement.offsetLeft-8,behavior:reduce?'auto':'smooth'})}
+ $('#jdetail').innerHTML=`<div><small style="color:var(--ink2)">${j.d}</small><h3>${j.s}</h3><div class="num">${j.num}<small>${j.sub}</small></div><ul>${j.p.map(x=>`<li>${x}</li>`).join('')}</ul></div>`+
+ (j.img?`<figure><img src="${j.img}" alt="${esc(j.cap)}" loading="lazy"><figcaption>${j.cap}</figcaption></figure>`:`<div>${miniFor(jI)}</div>`)}
+function miniFor(i){
+ if(i===5)return `<svg viewBox="-3 -3 6 6" style="width:100%;max-height:300px">${[0,60,120,180,240,300].map(a=>{const r=2.5,x=r*Math.cos(a*Math.PI/180),y=-r*Math.sin(a*Math.PI/180);return `<rect x="${x-.15}" y="${y-.15}" width=".3" height=".3" fill="#257de0" opacity=".35"/>`}).join('')}<circle r="2.5" fill="none" stroke="var(--ink2)" stroke-width=".02" stroke-dasharray=".1 .08"/><rect x="-.15" y="-.15" width=".3" height=".3" fill="#f2c200"/><rect x="-.035" y="-.035" width=".07" height=".07" fill="#d62828"/><text x="0" y="2.9" font-size=".24" text-anchor="middle" fill="var(--ink2)">B somewhere on this ring, 2–3 m from A</text></svg>`;
+ if(i===6||i===7)return `<div class="bars lift3">${[['No look-around',36],['Look-around',27],['Look-around + return via A',30]].map(([n,v])=>`<div><div style="font-size:14px;margin-bottom:2px">${n}</div><div class="bar"><i style="width:${v/40*85}%;background:var(--s1)"></i><b>${v}/40</b></div></div>`).join('')}<p style="font-size:13px;color:var(--ink2);margin-top:6px">CMA lifts on the 40 pick-and-place train starts.</p></div>`;
+ if(i===8)return `<svg viewBox="0 0 200 120" style="width:100%;max-height:260px"><path d="M20,100 C60,100 70,40 120,40" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-dasharray="5 4"/><circle cx="20" cy="100" r="6" fill="#f2c200"/><rect x="160" y="22" width="22" height="22" fill="#257de0"/><path d="M120,40 L171,33" stroke="var(--s3)" stroke-width="3"/><path d="M120,40 L168,52" stroke="var(--s2)" stroke-width="2" stroke-dasharray="3 3"/><text x="100" y="80" font-size="9" fill="var(--ink)">Σ wheel commands → heading</text><text x="122" y="66" font-size="8" fill="var(--ink2)">estimate</text><text x="126" y="28" font-size="8" fill="var(--ink2)">true B</text></svg>`;
+ if(i===9)return `<svg viewBox="-20 -20 40 40" style="width:100%;max-height:280px"><rect x="-12.5" y="-12.5" width="25" height="25" fill="#257de0" opacity=".3"/><circle cx="0" cy="0" r="1" fill="var(--ink)"/><circle cx="-13" cy="9" r="1.6" fill="var(--s2)"/><text x="-13" y="13.5" font-size="2.4" text-anchor="middle" fill="var(--ink2)">before: up to 16 cm off</text><circle cx="2" cy="-3" r="1.6" fill="var(--s3)"/><text x="6" y="-6" font-size="2.4" fill="var(--ink2)">after: median 4 cm</text></svg>`;
+ if(i===10)return `<div class="bars lift3">${[['CMA',104,101],['v2 RL',112,98]].map(([n,l,p])=>`<div><div style="font-size:14px;margin-bottom:2px">${n}</div><div class="bar"><i style="width:${l/120*80}%;background:var(--s2);opacity:.45"></i><b>${l} lifted</b></div><div class="bar"><i style="width:${p/120*80}%;background:var(--s2)"></i><b>${p} placed</b></div></div>`).join('')}</div>`;
+ if(i===11)return `<p style="font-size:14px;color:var(--ink2)">Training curve: see <a href="#training">Training</a>.</p>`;
+ return `<div class="big">117<span style="font-size:.4em;color:var(--ink2)"> / 120</span></div><p>See <a href="#results">Results</a> and <a href="#runs">All 120 runs</a>.</p>`;
+}
+$('#rail').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showJ(+b.dataset.i,false)});
+$('#jPrev').addEventListener('click',()=>showJ(jI-1,true));$('#jNext').addEventListener('click',()=>showJ(jI+1,true));
+$('#rail').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){showJ(jI+1,true);$('#j'+jI).focus();e.preventDefault()}if(e.key==='ArrowLeft'){showJ(jI-1,true);$('#j'+jI).focus();e.preventDefault()}});
+showJ(0);
+
+/* ---------- video chapters ---------- */
+const CH=[[0,'Grab','the carry-trained policy curls the trunk round the stick'],[5.6,'Carry','a slow turn the short way round, then drive and steer on B'],[22.6,'Put down','lower, release, lift the neck clear, back away'],[25.9,'Result','stick inside B']];
+$('#chap').innerHTML=CH.map(c=>`<button data-t="${c[0]}"><span>${c[1]}</span>${c[2]}</button>`).join('');
+$('#chap').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=$('#vid');v.currentTime=+b.dataset.t;v.play().catch(()=>{})});
+
+/* ---------- data-driven sections ---------- */
+const G=[{k:'cma',n:'CMA',c:'var(--s1)'},{k:'v2',n:'v2 RL',c:'var(--s2)'},{k:'carry',n:'Carry-trained RL',c:'var(--s3)'}];
+fetch('data.json').then(r=>r.json()).then(D=>{try{init(D)}catch(err){console.error(err)}}).catch(err=>console.error(err));
+
+function init(D){
+ const PP=D.pp;
+ /* funnel */
+ const on={cma:true,v2:true,carry:true};
+ const stg=[['Lifted',r=>r.o!=='toppled'&&r.o!=='pushed'&&r.o!=='dropped in grab'],['Carried to B',r=>r.o==='placed'||r.o==='outside'],['Put down in B',r=>r.o==='placed'],['…wholly inside',r=>r.o==='placed'&&r.whole]];
+ const cnt={};for(const g of G)cnt[g.k]=stg.map(([,f])=>PP.filter(e=>f(e[g.k])).length);
+ $('#ftog').innerHTML=G.map(g=>`<button class="chip" aria-pressed="true" data-k="${g.k}"><i style="background:${g.c}"></i>${g.n}</button>`).join('');
+ const drawF=()=>{$('#funnel').innerHTML=stg.map(([n],i)=>`<div class="st"><span>${n}</span><div class="bars">${G.filter(g=>on[g.k]).map(g=>`<div class="bar"><i style="width:${cnt[g.k][i]/120*82}%;background:${g.c}"></i><b>${cnt[g.k][i]}</b> ${g.n}</div>`).join('')}</div></div>`).join('')};
+ $('#ftog').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;on[b.dataset.k]=!on[b.dataset.k];b.setAttribute('aria-pressed',on[b.dataset.k]);drawF()});
+ drawF();
+ const v2c=k=>D.v2.filter(e=>e[k].l==='lifted').length;
+ $('#lift3').innerHTML=[['Hand-tuned','pre','var(--ink2)'],['CMA','cma','var(--s1)'],['PPO (v2)','ppo','var(--s2)']].map(([n,k,c])=>`<div><div style="font-size:14px;margin:6px 0 2px">${n}</div><div class="bar"><i style="width:${v2c(k)/120*80}%;background:${c}"></i><b>${v2c(k)}</b>/120</div></div>`).join('');
+
+ /* charts */
+ const C1=$('#c1'),C2=$('#c2'),C3=$('#c3');
+ const roll=(a,n)=>a.map((_,i)=>{const s=a.slice(Math.max(0,i-n+1),i+1);return s.reduce((x,y)=>x+y,0)/s.length});
+ const c3t=D.c3train;
+ const held=roll(c3t.map(r=>r[3]/r[1]*100),8),lift=roll(c3t.map(r=>r[2]/r[1]*100),8);
+ const charts=[
+  [C1,{xs:D.v2ck.map(r=>r[0]/1000),series:[{n:'test',c:'--s1',y:D.v2ck.map(r=>r[2]/120*100)},{n:'validation',c:'--s2',y:D.v2ck.map(r=>r[1]/60*100)}],refs:[{y:104/120*100,n:'CMA test 87%'}],ymin:65,ymax:100,xl:'checkpoint (thousands of decisions)',fmt:v=>v.toFixed(0)+'%'}],
+  [C2,{xs:c3t.map(r=>r[0]/1000),series:[{n:'held after carry',c:'--s3',y:held,w:2.5},{n:'lifted',c:'--s3',y:lift,op:.45,dash:'5 4'}],refs:[],ymin:50,ymax:95,xl:'training decisions (thousands)',fmt:v=>v.toFixed(0)+'%'}],
+  [C3,{xs:D.c3val.map(r=>r[0]/1000),series:[{n:'carry-trained held',c:'--s3',y:D.c3val.map(r=>r[2]),dots:1}],refs:[{y:D.c3ref.v2.held,n:'v2 RL 50',c:'--s2'},{y:D.c3ref.cma.held,n:'CMA 49',c:'--s1',below:1}],ymin:46,ymax:61,xl:'checkpoint (thousands of decisions)',fmt:v=>v.toFixed(0)+'/60'}]
+ ];
+ const drawChart=(el,o)=>{const W=el.clientWidth,H=el.clientHeight,m={l:44,r:12,t:10,b:40};const iw=W-m.l-m.r,ih=H-m.t-m.b;if(iw<50)return;
+  const x0=Math.min(...o.xs),x1=Math.max(...o.xs);const X=v=>m.l+(v-x0)/(x1-x0)*iw,Y=v=>m.t+(1-(v-o.ymin)/(o.ymax-o.ymin))*ih;
+  let h='';const step=(o.ymax-o.ymin)>30?10:(o.ymax-o.ymin)>12?5:2;
+  for(let v=Math.ceil(o.ymin/step)*step;v<=o.ymax;v+=step)h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="var(--ink2)">${o.fmt(v)}</text>`;
+  const xstep=(x1-x0)>30?10:5;for(let v=Math.ceil(x0/xstep)*xstep;v<=x1;v+=xstep)h+=`<text x="${X(v)}" y="${H-m.b+18}" font-size="12" text-anchor="middle" fill="var(--ink2)">${v}</text>`;
+  h+=`<text x="${m.l+iw/2}" y="${H-4}" font-size="12" text-anchor="middle" fill="var(--ink2)">${o.xl}</text>`;
+  for(const r of o.refs)h+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(r.y)}" y2="${Y(r.y)}" stroke="var(${r.c||'--ink2'})" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-m.r}" y="${Y(r.y)+(r.below?15:-6)}" font-size="12" text-anchor="end" fill="var(--ink)">${r.n}</text>`;
+  for(const s of o.series){h+=`<polyline fill="none" stroke="var(${s.c})" stroke-width="${s.w||2}" stroke-opacity="${s.op||1}" ${s.dash?`stroke-dasharray="${s.dash}"`:''} stroke-linejoin="round" points="${o.xs.map((x,i)=>X(x).toFixed(1)+','+Y(s.y[i]).toFixed(1)).join(' ')}"/>`;
+   if(s.dots)h+=o.xs.map((x,i)=>`<circle cx="${X(x)}" cy="${Y(s.y[i])}" r="4" fill="var(${s.c})" stroke="var(--bg)" stroke-width="2"/>`).join('')}
+  h+=`<line class="xh" y1="${m.t}" y2="${m.t+ih}" stroke="var(--ink2)" stroke-width="1" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" class="hit"/>`;
+  el.innerHTML=h;const xh=el.querySelector('.xh');
+  el.querySelector('.hit').onpointermove=e=>{const bx=el.getBoundingClientRect();const v=x0+(e.clientX-bx.left-m.l)/iw*(x1-x0);let bi=0,bd=1e9;o.xs.forEach((x,i)=>{const d=Math.abs(x-v);if(d<bd){bd=d;bi=i}});
+   xh.setAttribute('x1',X(o.xs[bi]));xh.setAttribute('x2',X(o.xs[bi]));xh.setAttribute('visibility','visible');
+   showTip(e,`<b>${o.xs[bi]}k</b><br>`+o.series.map(s=>`${s.n}: ${o.fmt(s.y[bi])}`).join('<br>'))};
+  el.querySelector('.hit').onpointerleave=()=>{xh.setAttribute('visibility','hidden');hideTip()};
+ };
+ const ro=new ResizeObserver(()=>charts.forEach(([el,o])=>drawChart(el,o)));charts.forEach(([el])=>ro.observe(el));
+
+ /* landing scatter */
+ const son={cma:false,v2:false,carry:true};
+ $('#stog').innerHTML=G.map(g=>`<button class="chip" aria-pressed="${son[g.k]}" data-k="${g.k}"><i style="background:${g.c}"></i>${g.n}</button>`).join('');
+ const sc=$('#scatter');const R=20;const SX=v=>50+v/R*46,SY=v=>50-v/R*46;
+ const drawS=()=>{let h=`<rect x="${SX(-12.5)}" y="${SY(12.5)}" width="${SX(12.5)-SX(-12.5)}" height="${SY(-12.5)-SY(12.5)}" fill="#257de0" opacity=".16" stroke="#257de0" stroke-width=".3"/>`;
+  for(let v=-20;v<=20;v+=10)h+=`<line x1="${SX(v)}" x2="${SX(v)}" y1="4" y2="96" stroke="var(--line)" stroke-width=".2"/><line y1="${SY(v)}" y2="${SY(v)}" x1="4" x2="96" stroke="var(--line)" stroke-width=".2"/>`+(v>-20&&v<20?`<text x="${SX(v)}" y="96" font-size="2.3" text-anchor="middle" fill="var(--ink2)">${v}</text><text x="5.5" y="${SY(v)+.8}" font-size="2.3" fill="var(--ink2)">${v}</text>`:'');
+  h+=`<text x="50" y="99.5" font-size="2.6" text-anchor="middle" fill="var(--ink2)">← left · sideways (cm) · right →</text><text x="2" y="50" font-size="2.6" fill="var(--ink2)" transform="rotate(-90 2 50)" text-anchor="middle">behind · forward (cm) · ahead</text>`;
+  h+=`<text x="${SX(12.5)}" y="${SY(12.5)-1}" font-size="2.4" text-anchor="end" fill="var(--ink2)">zone B, 25 cm</text>`;
+  for(const g of G){if(!son[g.k])continue;for(const e of PP){const r=e[g.k];if(!r.rf)continue;const out=r.o!=='placed';
+   h+=out?`<path d="M${SX(-r.rf[1])-1.2},${SY(r.rf[0])-1.2}l2.4,2.4m0,-2.4l-2.4,2.4" stroke="var(--ink)" stroke-width=".6" data-s="${e.s}" data-g="${g.n}" data-o="${r.off}"/>`:`<circle cx="${SX(-r.rf[1])}" cy="${SY(r.rf[0])}" r="1.15" fill="${g.c}" stroke="var(--bg)" stroke-width=".3" data-s="${e.s}" data-g="${g.n}" data-o="${r.off}"/>`}}
+  h+=`<circle cx="50" cy="50" r=".8" fill="var(--ink)"/>`;sc.innerHTML=h;
+  $('#lstat').innerHTML=G.filter(g=>son[g.k]).map(g=>{const v=PP.map(e=>e[g.k]).filter(r=>r.rf).map(r=>r.off).sort((a,b)=>a-b);const med=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;return `<div style="border-color:${g.c}"><b>${med.toFixed(1)} cm</b><span>${g.n}: median from centre, ${v.length} put-downs</span></div>`}).join('')};
+ sc.addEventListener('pointermove',e=>{const d=e.target.dataset;if(d&&d.s)showTip(e,`<b>${esc(d.s)}</b><br>${esc(d.g)} · ${esc(d.o)} cm from centre`);else hideTip()});
+ sc.addEventListener('pointerleave',hideTip);
+ $('#stog').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;son[b.dataset.k]=!son[b.dataset.k];b.setAttribute('aria-pressed',son[b.dataset.k]);drawS()});
+ drawS();
+ /* tiles */
+ const OC={placed:['in B','#2f9e6e'],outside:['outside B','#f2c200'],dropped:['dropped in the carry','#f47230'],lost:['camera lost it in the carry','#9aa3ad'],toppled:['toppled in the grab','#d62828'],pushed:['pushed in the grab','#7b3fa0'],'dropped in grab':['dropped in the grab','#a3361f']};
+ let rg='carry',sel=PP.findIndex(e=>e.s==='perturbed_test_033');
+ $('#rtog').innerHTML=[...G,{k:'diff',n:'Where they differ',c:'var(--ink)'}].map(g=>`<button class="chip" aria-pressed="${g.k===rg}" data-k="${g.k}">${g.n}</button>`).join('');
+ const differs=e=>new Set(G.map(g=>e[g.k].o)).size>1;
+ const drawT=()=>{const key=rg==='diff'?'carry':rg;
+  const counts={};PP.forEach(e=>{const o=e[key].o;counts[o]=(counts[o]||0)+1});
+  $('#rleg').innerHTML=Object.entries(OC).filter(([k])=>counts[k]).map(([k,[n,c]])=>`<span><i style="background:${c}"></i>${n}: ${counts[k]}</span>`).join('')+(rg==='diff'?`<span>coloured by the carry-trained grab; ${PP.filter(differs).length} starts differ</span>`:'');
+  $('#tiles').innerHTML=PP.map((e,i)=>{const o=e[key].o;const dim=rg==='diff'&&!differs(e);return `<button style="background:${OC[o][1]}" class="${i===sel?'sel':''} ${dim?'dim':''}" data-i="${i}" aria-label="${esc(e.s)}: ${OC[o][0]}"></button>`}).join('')};
+ const fmtB=e=>e.bear==null?'—':`${Math.abs(e.bear)}° ${e.bear>=0?'left':'right'}, ${e.range} m`;
+ const drawD=()=>{const e=PP[sel];if(!e)return;const b=(e.bear??e.prior??0)*Math.PI/180;
+  const comp=`<svg viewBox="-1.2 -1.2 2.4 2.4" style="width:150px"><circle r="1" fill="var(--panel)" stroke="var(--line)" stroke-width=".02"/><path d="M0,-.25 L.14,.15 L-.14,.15 z" fill="#b3a48a" stroke="#6b604f" stroke-width=".02"/><line x1="0" y1="0" x2="${(-Math.sin(b)*.8).toFixed(3)}" y2="${(-Math.cos(b)*.8).toFixed(3)}" stroke="#257de0" stroke-width=".04" stroke-dasharray=".08 .06"/><rect x="${(-Math.sin(b)*.85-.1).toFixed(3)}" y="${(-Math.cos(b)*.85-.1).toFixed(3)}" width=".2" height=".2" fill="#257de0"/><text x="0" y="1.15" font-size=".16" text-anchor="middle" fill="var(--ink2)">B, seen from the grab</text></svg>`;
+  const cmd=`MUJOCO_GL=cgl mjpython bench/watch_pp.py ${e.s}`;
+  $('#rdetail').innerHTML=`<div>${comp}</div><div><h3>${esc(e.s)}</h3><p style="font-size:14px;color:var(--ink2);margin-bottom:6px">B at the grab: ${fmtB(e)}${e.home?` · return after look-around: ${esc(e.home)}`:''}</p><div class="scroll"><table><thead><tr><th>Grab</th><th>Outcome</th><th>From B’s centre</th><th>Lift</th><th>Drive</th></tr></thead><tbody>${G.map(g=>{const r=e[g.k];return `<tr><td>${g.n}</td><td>${OC[r.o][0]}${r.o==='placed'&&r.whole?', wholly inside':''}</td><td>${r.off!=null?r.off+' cm':'—'}</td><td>${r.lift!=null?r.lift+' cm':'—'}</td><td>${r.drive!=null?r.drive+' s':'—'}</td></tr>`}).join('')}</tbody></table></div><div class="cmd"><code>${esc(cmd)}</code><button class="chip" id="cpy">Copy</button></div></div>`;
+  $('#cpy').onclick=()=>copy($('#cpy'),cmd+(rg==='cma'?' --grab cma':''))};
+ $('#rtog').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rg=b.dataset.k;document.querySelectorAll('#rtog button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawT()});
+ $('#tiles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;drawT();drawD()});
+ $('#tiles').addEventListener('pointermove',e=>{const b=e.target.closest('button');if(!b){hideTip();return}const p=PP[+b.dataset.i];showTip(e,`<b>${esc(p.s)}</b><br>`+G.map(g=>`${g.n}: ${OC[p[g.k].o][0]}`).join('<br>'))});
+ $('#tiles').addEventListener('pointerleave',hideTip);
+ drawT();drawD();
+}
+
+/* ---------- concept lab ---------- */
+const wilson=(k,n,z=1.96)=>{const p=k/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return [Math.max(0,c-h),Math.min(1,c+h)]};
+const drawW=()=>{const n=+$('#wn').value;const wk=$('#wk');wk.max=n;let k=Math.min(+wk.value,n);wk.value=k;$('#wkv').textContent=k;$('#wnv').textContent=n;const [lo,hi]=wilson(k,n);
+ const ci=$('#ci');ci.querySelector('i').style.left=lo*100+'%';ci.querySelector('i').style.width=(hi-lo)*100+'%';ci.querySelector('b').style.left=`calc(${k/n*100}% - 1px)`;
+ $('#wout').textContent=`${(k/n*100).toFixed(1)}%, plausibly ${(lo*100).toFixed(0)}–${(hi*100).toFixed(0)}%`};
+$('#wk').addEventListener('input',drawW);$('#wn').addEventListener('input',drawW);
+$('#wpre').innerHTML=[['Hand-tuned lift',71,120],['CMA lift',104,120],['PPO lift',115,120],['Pick-and-place',117,120],['v1: 6 of 6',6,6]].map(([n,k,N])=>`<button class="chip" data-k="${k}" data-n="${N}">${n}</button>`).join('');
+$('#wpre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#wn').value=b.dataset.n;$('#wk').max=b.dataset.n;$('#wk').value=b.dataset.k;drawW()});
+drawW();
+const lc=n=>{let s=0;for(let i=2;i<=n;i++)s+=Math.log(i);return s};
+const mcn=(b,c)=>{const n=b+c;if(!n)return 1;const m=Math.min(b,c);let s=0;for(let i=0;i<=m;i++)s+=Math.exp(lc(n)-lc(i)-lc(n-i)-n*Math.LN2);return Math.min(1,2*s)};
+const drawM=()=>{const b=Math.max(0,Math.round(+$('#mb').value||0)),c=Math.max(0,Math.round(+$('#mc').value||0));const p=mcn(b,c);
+ $('#mout').textContent=`p = ${p<0.00001?p.toExponential(1):p<0.01?p.toPrecision(2):p.toFixed(3)}`;
+ $('#mtxt').textContent=b+c===0?'No disagreements, so nothing to test.':p<0.05?`A split of ${b} to ${c} would happen by luck less than ${p<0.001?'1 time in 1,000':'1 time in 20'} if both were equally good.`:`A split of ${b} to ${c} is quite likely by luck alone: no evidence either is better.`};
+$('#mb').addEventListener('input',drawM);$('#mc').addEventListener('input',drawM);
+$('#mpre').innerHTML=[['Carry vs CMA',17,1],['Carry vs v2 RL',20,1],['PPO vs CMA (lift)',13,2],['CMA vs v2 RL',16,13]].map(([n,b,c])=>`<button class="chip" data-b="${b}" data-c="${c}">${n}</button>`).join('');
+$('#mpre').addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;$('#mb').value=x.dataset.b;$('#mc').value=x.dataset.c;drawM()});
+drawM();
+const GL=[
+ ['Open loop vs closed loop','An open-loop sequence plays out without checking how it is going, like a recipe followed with your eyes shut. The grab is open loop because no touch or force readings are left to close it. The RL policy partly closes it by looking at camera features at five moments.'],
+ ['CMA-ES','A search method for settings when you can only score a guess, not compute a gradient. It tries a population of 8 setting combinations, keeps the better ones, and shifts and stretches its guess-cloud toward them. It tuned the grab’s ten settings.'],
+ ['PPO','Proximal Policy Optimisation, a standard RL algorithm. The policy tries actions with some randomness, sees the reward, and is nudged toward actions that did better than expected, but only a little at a time so it doesn’t collapse.'],
+ ['Residual policy','Instead of learning the grab from scratch, the policy learns small corrections on top of the CMA grab. Zero output means exactly the CMA grab, so training starts from something that already works.'],
+ ['Asymmetric actor-critic','The actor (which acts) sees only camera features, so it can run on the robot. The critic (which judges how well a run is going, during training only) also sees ground truth such as the true box height. Better judging, no cheating at run time.'],
+ ['Reward hacking','When an optimiser finds a way to score that you didn’t intend. The first CMA score rewarded contact, and the search learned to knock the stick flat. Rewards here count height while upright, never contact.'],
+ ['Train / validation / test','Train starts are the only ones a learner sees. Validation starts choose between checkpoints. Test starts are scored once at the end. Choosing on test would have reported 98% for a policy whose honest score was 96%.'],
+ ['Nominal and perturbed starts','Nominal: random stick offset and heading, the robot parks as designed. Perturbed: the same plus a hidden 3 cm / 3° error in where it thinks it should park, standing in for a biased camera.'],
+ ['Dead reckoning','Estimating where you are from what you did: here, adding up the robot’s own wheel commands to know how far it has turned. It drifts, so the cameras correct it once B comes into view.'],
+ ['Blind carry (proxy)','A scripted 30 s carry with no cameras, used inside training because the real camera-guided carry is too slow to run thousands of times. It agreed with the real carry on 80 of 80 checks.'],
+ ['Skid-steer pivot','A wheeled robot that turns by running its sides at different speeds. At slow turn rates this robot pivots about a point ~30 cm to the side, not its centre, so turning also moves it.'],
+ ['Ray-to-floor geometry','A pixel defines a ray from the camera. If you know where the camera is and that the point is on the floor, the ray hits the floor at exactly one place. That is how a single camera measures distance here.']
+];
+$('#gloss').innerHTML=GL.map(([h,p])=>`<details><summary>${h}</summary><p>${p}</p></details>`).join('');
+
+/* ---------- bug cards ---------- */
+const BUGS=[
+ ['The search knocked it flat','The first CMA score rewarded the trunk touching the stick. The best "touch" was knocking it over.','Reward the outcome, not a proxy that can be gamed.'],
+ ['Training froze for an hour','Six workers sat at 0% CPU. A process sample showed one stuck opening the macOS Metal shader cache: all six compiled shaders for their first frame at once.','Clear the cache; render each process’s first frame under a file lock.'],
+ ['The spin moved the robot','A look-around at the park spot made it orbit and topple grabs; even at first sighting it slid 10–30 cm.','Measure zone A before and after; return in one planned move.'],
+ ['B’s direction got lost','After driving up and turning, the stick’s bearing put B up to 51° off.','Integrate its own wheel commands: dead reckoning, median 5° off.'],
+ ['The head cameras moved','Bending the neck moved the head cameras and shifted the box estimate by 6 cm, so the coil closed above the stick.','Use only the torso-mounted chest camera during the wrap.'],
+ ['Wheels drove backwards','In 8 of 10 starts the robot reversed when told to go forward: the velocity servo chattered at a 2 ms step.','Velocity gain 8 → 1, wheel armature ×10: 10 of 10 forward.'],
+ ['A better lift, a worse carry','The v2 RL grab lifted 8 more sticks but dropped 11 while driving.','Put the next stage into the reward: +1 held, −1 dropped.'],
+ ['Results files overwrote each other','Tests of different grabs wrote to the same file name.','Name each results file by grab, run and split.']
+];
+$('#cards').innerHTML=BUGS.map(([h,p,f])=>`<div class="card"><h3>${h}</h3><p>${p}</p><p class="fix">${f}</p></div>`).join('');
+
+/* ---------- quiz ---------- */
+const QZ=[
+ ['Why does the robot spin a full circle as soon as it first sees the stick?',['To calibrate its cameras','To find zone B while turning is still cheap, before it is holding the stick','To check the stick is upright','To warm up the motors'],1,'Turning with the stick held must stay under ~5°/s, and held, the cameras see only ~2.6 m. Knowing B’s direction first lets the carry take the short way round.'],
+ ['The v2 RL grab lifted more sticks than CMA. Why did it finish fewer pick-and-place runs?',['It lost track of B','It was too slow','It dropped more sticks while driving, because its reward ignored the carry','It put sticks down outside B'],2,'It dropped 11 in the carry against CMA’s 3. Its reward asked only for height at the end of the grab.'],
+ ['Three v2 checkpoints scored 117/120 on test. Why report 115?',['115 was the latest checkpoint','The checkpoint was chosen on validation before test was scored','117 was a rounding error','The test set changed'],1,'Choosing the best test score would overstate how well the method works on unseen starts.'],
+ ['How does the robot know how far it turned during the carry, with no IMU or encoders?',['It counts its own wheel commands (dead reckoning), then corrects by camera','It reads the simulator','It measures the stick’s shadow','It cannot know'],0,'0.81° per unit of right-minus-left command per second when spinning, 0.18° when driving.'],
+ ['Carry-trained vs CMA disagreed on 18 starts, 17 to 1. What does the McNemar test say?',['Nothing: 18 is too few','A 17 to 1 split is very unlikely by luck (p ≈ 0.00015)','They are equally good','CMA is better'],1,'Only disagreeing starts count. A fair coin would split 18 this unevenly about 1.5 times in 10,000.'],
+ ['What is yellow zone A used for, beyond marking where the stick stands?',['Nothing','A compass: its pose before and after the look-around shows how far the robot turned and slid','Charging','Scoring'],1,'vision.pad_pose measures it to about 2 mm and 0.5°, so the robot can drive back to where it spun from.']
+];
+let qs=QZ.map(()=>null);
+const drawQ=()=>{$('#qz').innerHTML=QZ.map(([q,o,a,w],i)=>`<div class="q"><h3>${i+1}. ${q}</h3><div class="opts">${o.map((x,j)=>`<button data-q="${i}" data-j="${j}" class="${qs[i]==null?'':(j===a?'right':(j===qs[i]?'wrong':''))}" ${qs[i]!=null?'aria-disabled="true"':''}>${x}</button>`).join('')}</div>${qs[i]!=null?`<div class="why"><b>${qs[i]===a?'Right.':'Not quite.'}</b> ${w}</div>`:''}</div>`).join('');
+ const done=qs.filter(x=>x!=null).length;$('#score').textContent=done?`${qs.filter((x,i)=>x===QZ[i][2]).length} of ${done} right`+(done===QZ.length?' · all answered':''):''};
+$('#qz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q;if(qs[i]!=null)return;qs[i]=+b.dataset.j;drawQ()});
+drawQ();
+
+/* ---------- files ---------- */
+const FT=[['sim/vision.py','Colour test, pixel-to-floor rays, fusion across cameras, zone detection (pad_pose)'],['sim/elephant_grasp_cv.py','The state machine: search, approach, park, wrap, verify'],['sim/carry_drive.py','v3 carry to B: slow turn by time, drive, camera steering, creep'],['sim/place_sequence.py','v3 put-down, with a per-grab offset'],['bench/grab_env.py','Gymnasium environment: five decisions per grab; GRAB_CARRY=1 adds the carry reward'],['bench/train_ppo.py','Asymmetric PPO training'],['bench/carry_shake.py','The blind carry used in the reward'],['bench/select_carry.py','Grab + carry score per checkpoint on validation'],['dev/carry_test.py','Full pick-and-place from saved starts; scores each stage'],['bench/watch_pp.py','Watch a whole run in the viewer'],['bench/checkpoints/ppo_carry3_80000.zip','The chosen carry-trained policy'],['bench/results/','Every number on this page']];
+$('#ftab').innerHTML=FT.map(([f,d])=>`<tr><td><code>${f}</code></td><td>${d}</td></tr>`).join('');
+const CM=['MUJOCO_GL=cgl mjpython bench/watch_pp.py perturbed_test_033','MUJOCO_GL=cgl mjpython bench/watch_pp.py nominal_test_011 --grab cma','cd sim && mjpython autopilot_boxlift_cv.py'];
+$('#cmds').innerHTML=CM.map((c,i)=>`<div><code>${esc(c)}</code><button class="chip" data-i="${i}">Copy</button></div>`).join('');
+$('#cmds').addEventListener('click',e=>{const b=e.target.closest('button');if(b)copy(b,CM[+b.dataset.i])});
+}
+</script>
+</body>
+</html>
