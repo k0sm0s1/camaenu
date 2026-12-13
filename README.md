@@ -500,6 +500,13 @@ GRAB_CARRY=1 MUJOCO_GL=cgl caffeinate -i python bench/train_ppo.py --run carry -
 MUJOCO_GL=cgl python bench/select_carry.py --controllers "cma,ppo:bench/runs/carry/checkpoints/*.zip" --split val --choose
 ```
 
+To watch one run in the viewer (grab, carry, put-down; the view follows the robot):
+
+```bash
+MUJOCO_GL=cgl mjpython bench/watch_pp.py perturbed_test_017              # carry-trained RL grab (macOS: mjpython)
+MUJOCO_GL=cgl mjpython bench/watch_pp.py nominal_test_011 --grab cma     # the same start with CMA
+```
+
 `make_pp_starts.py 20 0 0 6` makes train starts instead. `PP_LOOK=0` makes the same starts without the look-around.
 
 ## Settings you can change without editing code
@@ -568,6 +575,7 @@ bench/                       v2 benchmark and RL. Reads ground truth to score an
   benchmark.py                   Any controllers on the same starts: intervals, labels, McNemar
   select_ckpt.py                 Choose a checkpoint on validation, then score it on test
   report.py, watch.py            Charts and REPORT.md; replay any start in the viewer
+  watch_pp.py                    v3: watch a whole pick-and-place run in the viewer
   make_grid.py                   Render six training episodes side by side (image and GIF)
   make_pp_starts.py              v3: pick-and-place starts (zones A and B, look-around, saved at REACH)
   pp_report.py                   v3: full-task table on the test starts
